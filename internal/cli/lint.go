@@ -46,6 +46,13 @@ func lintCommand(out *output.Output) *cobra.Command {
 			if threshold != "" && report.Rejects(threshold) {
 				return fmt.Errorf("lint findings meet --fail-on %s", threshold)
 			}
+			if threshold != "" {
+				for _, gap := range report.Unavailable {
+					if gap.Reason != "finding_limit" {
+						return fmt.Errorf("lint report is incomplete; --fail-on %s could not be evaluated", threshold)
+					}
+				}
+			}
 			return nil
 		},
 	}
