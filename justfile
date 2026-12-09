@@ -1,0 +1,67 @@
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+# List the available recipes.
+default: help
+
+# List the available recipes.
+help:
+    @just --list
+
+# Build the host binary with version, commit and UTC build date.
+build:
+    mkdir -p ./bin
+    version="${VERSION:-$(git describe --tags --always --dirty)}"; \
+    commit="$(git rev-parse HEAD)"; \
+    date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+    GOOS="$(go env GOHOSTOS)" GOARCH="$(go env GOHOSTARCH)" go build -o ./bin/upkeep-oci -ldflags "-X github.com/llbbl/upkeep-oci/internal/cli.Version=$version -X github.com/llbbl/upkeep-oci/internal/cli.Commit=$commit -X github.com/llbbl/upkeep-oci/internal/cli.Date=$date" ./cmd/upkeep-oci
+
+# Run the CLI, forwarding arguments unchanged.
+[positional-arguments]
+run *args:
+    go run ./cmd/upkeep-oci "$@"
+
+# Run all tests without cached results.
+test:
+    go test -count=1 ./...
+
+# Run all tests with verbose output.
+test-verbose:
+    go test -count=1 -v ./...
+
+# Check Go code for suspicious constructs.
+vet:
+    go vet ./...
+
+# Run the configured Go linters.
+lint:
+    golangci-lint run
+
+# Format all Go files.
+format:
+    gofmt -w .
+
+# Report unformatted Go files and fail if any are found.
+format-check:
+    @files="$(gofmt -l .)"; \
+    if [[ -n "$files" ]]; then \
+        printf '%s\n' "$files" >&2; \
+        exit 1; \
+    fi
+
+# Report module changes needed by tidy without modifying files.
+tidy-check:
+    go mod tidy -diff
+
+# Run formatting, vet, lint, module and test checks in order.
+check: format-check vet lint tidy-check test
+
+# Write coverage.out and print total test coverage.
+coverage:
+    go test -count=1 -coverprofile=./coverage.out ./...
+    go tool cover -func=./coverage.out | tail -n 1
+
+# Install the host binary to UPKEEP_OCI_INSTALL_DIR or ~/.local/bin.
+install-local: build
+    install_dir="${UPKEEP_OCI_INSTALL_DIR:-$HOME/.local/bin}"; \
+    install -d "$install_dir"; \
+    install -m 755 ./bin/upkeep-oci "$install_dir/upkeep-oci"
