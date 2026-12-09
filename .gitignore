@@ -1,0 +1,38 @@
+_/
+
+# Local-only assistant context and configuration
+AGENTS.md
+AGENTS.override.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.codex/
+.claude/
+.opencode/
+.agents/
+.factory/
+/.mcp.json
+/opencode.json
+/opencode.jsonc
+
+# Worktrees symlink these from the main checkout; a trailing-slash pattern
+# does not match a symlink.
+/_
+/.claude
+
+# Go build and test outputs
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Local credentials; keep only the blank reference template versioned
+.env
+.env.*
+!.env.example
+.lsm.yaml
+*.age
+
+# OS files
+.DS_Store
