@@ -18,3 +18,7 @@ Pre-implementation. The scope is being specified; there is no code to run yet.
 - **Vulnerability audit**: normalize a scanner's findings into one JSON shape.
 
 Written in Go.
+
+## License
+
+[MIT](./LICENSE)
