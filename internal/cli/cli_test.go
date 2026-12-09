@@ -80,34 +80,6 @@ func TestVersionJSON(t *testing.T) {
 	}
 }
 
-func TestStubErrors(t *testing.T) {
-	for _, command := range []string{"audit"} {
-		for _, jsonMode := range []bool{false, true} {
-			name := command + "/plain"
-			args := []string{command}
-			if jsonMode {
-				name = command + "/json"
-				args = append(args, "--json")
-			}
-			t.Run(name, func(t *testing.T) {
-				status, stdout, stderr := run(args...)
-				if status != 1 || stdout != "" {
-					t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout, stderr)
-				}
-				message := command + " is not implemented"
-				if jsonMode {
-					value := decodeDocument(t, stderr)
-					if len(value) != 2 || value["code"] != "not_implemented" || value["message"] != message {
-						t.Fatalf("unexpected error: %v", value)
-					}
-				} else if stderr != message+"\n" {
-					t.Fatalf("stderr=%q", stderr)
-				}
-			})
-		}
-	}
-}
-
 func TestRejectedArguments(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -261,15 +233,16 @@ func TestLogging(t *testing.T) {
 }
 
 func TestJSONFailuresWithLogging(t *testing.T) {
-	for _, command := range []string{"audit"} {
+	// A failing command with logging on must still leave one error object on stderr and nothing else.
+	for _, command := range []string{"detect", "deps", "lint", "audit"} {
 		for _, flag := range []string{"--verbose", "--log-level=debug"} {
 			t.Run(command+"/"+flag, func(t *testing.T) {
-				status, stdout, stderr := run(command, "--json", flag)
-				if status != 1 || stdout != "" {
+				status, stdout, stderr := run(command, "--json", flag, "--file", "missing")
+				if status != 2 || stdout != "" {
 					t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout, stderr)
 				}
 				value := decodeDocument(t, stderr)
-				if len(value) != 2 || value["code"] != "not_implemented" || value["message"] != command+" is not implemented" {
+				if len(value) != 2 || value["code"] != "invalid_arguments" {
 					t.Fatalf("unexpected error: %v", value)
 				}
 			})

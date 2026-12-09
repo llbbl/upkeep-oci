@@ -105,16 +105,7 @@ func runWithServices(args []string, out *output.Output, detectTools func() tools
 	root.AddCommand(detectCommand(out, detectTools))
 	root.AddCommand(depsCommand(out, newRegistry))
 	root.AddCommand(lintCommand(out))
-	for _, command := range []struct{ name, short string }{
-		{"audit", "Audit referenced images for vulnerabilities"},
-	} {
-		root.AddCommand(&cobra.Command{
-			Use: command.name, Short: command.short, Args: cobra.NoArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				return &output.Error{Code: "not_implemented", Message: cmd.Name() + " is not implemented"}
-			},
-		})
-	}
+	root.AddCommand(auditCommand(out))
 	root.InitDefaultHelpCmd()
 	// Reject unsupported commands before Cobra installs hidden completion handlers.
 	if cmd, _, err := root.Find(args); err != nil {

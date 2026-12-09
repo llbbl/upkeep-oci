@@ -1,0 +1,35 @@
+20 vulnerabilities: 4 critical, 4 high, 4 moderate, 4 low, 4 info
+Scanner: trivy Trivy fixture version 1 (available: true, argument separator: true)
+Image: docker.io/library/alpine:3.21 (scanned: true)
+  Dockerfile:4
+  app/release.recipe:1
+  compose.yaml:11
+  critical CVE-CRITICAL openssl 1.0 -> 1.1 (fix available: true): Critical issue
+  high CVE-HIGH busybox 1.0 ->  (fix available: false): High issue
+  moderate CVE-MEDIUM libc 1.0 -> 1.1 (fix available: true): Medium issue
+  low CVE-LOW zlib 1.0 -> 1.1 (fix available: true): Low issue
+  info CVE-UNKNOWN odd\u001b[2J 1.0 ->  (fix available: false): Title\u001b[31m unsafe
+Image: docker.io/library/busybox:1.37 (scanned: true)
+  Dockerfile:3
+  critical CVE-CRITICAL openssl 1.0 -> 1.1 (fix available: true): Critical issue
+  high CVE-HIGH busybox 1.0 ->  (fix available: false): High issue
+  moderate CVE-MEDIUM libc 1.0 -> 1.1 (fix available: true): Medium issue
+  low CVE-LOW zlib 1.0 -> 1.1 (fix available: true): Low issue
+  info CVE-UNKNOWN odd\u001b[2J 1.0 ->  (fix available: false): Title\u001b[31m unsafe
+Image: docker.io/library/nginx:1.27 (scanned: true)
+  compose.yaml:3
+  critical CVE-CRITICAL openssl 1.0 -> 1.1 (fix available: true): Critical issue
+  high CVE-HIGH busybox 1.0 ->  (fix available: false): High issue
+  moderate CVE-MEDIUM libc 1.0 -> 1.1 (fix available: true): Medium issue
+  low CVE-LOW zlib 1.0 -> 1.1 (fix available: true): Low issue
+  info CVE-UNKNOWN odd\u001b[2J 1.0 ->  (fix available: false): Title\u001b[31m unsafe
+Image: docker.io/library/node:22-alpine (scanned: true)
+  Dockerfile:2
+  critical CVE-CRITICAL openssl 1.0 -> 1.1 (fix available: true): Critical issue
+  high CVE-HIGH busybox 1.0 ->  (fix available: false): High issue
+  moderate CVE-MEDIUM libc 1.0 -> 1.1 (fix available: true): Medium issue
+  low CVE-LOW zlib 1.0 -> 1.1 (fix available: true): Low issue
+  info CVE-UNKNOWN odd\u001b[2J 1.0 ->  (fix available: false): Title\u001b[31m unsafe
+Skipped: postgres:${POSTGRES_VERSION} (unresolved reference: POSTGRES_VERSION)
+  compose.yaml:5
+Unavailable: postgres:${POSTGRES_VERSION} (unresolved_reference): missing variables: POSTGRES_VERSION
