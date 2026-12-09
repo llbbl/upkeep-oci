@@ -1,0 +1,13 @@
+8 findings: 0 critical, 0 high, 2 moderate, 0 low, 6 info
+Dockerfile:
+  2: OCI002 [info] Image uses a mutable tag without a digest: node:22-alpine
+  3: OCI002 [info] Image uses a mutable tag without a digest: busybox:1.37
+  4: OCI002 [info] Image uses a mutable tag without a digest: alpine:3.21
+  4: OCI003 [moderate] Final stage has no USER instruction
+app/release.recipe:
+  1: OCI002 [info] Image uses a mutable tag without a digest: alpine:3.21
+  1: OCI003 [moderate] Final stage has no USER instruction
+compose.yaml:
+  3: OCI002 [info] Image uses a mutable tag without a digest: nginx:1.27
+  11: OCI002 [info] Image uses a mutable tag without a digest: alpine:3.21
+Suppressed: 0; skipped unresolved references: 1

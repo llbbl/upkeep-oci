@@ -81,7 +81,7 @@ func TestVersionJSON(t *testing.T) {
 }
 
 func TestStubErrors(t *testing.T) {
-	for _, command := range []string{"lint", "audit"} {
+	for _, command := range []string{"audit"} {
 		for _, jsonMode := range []bool{false, true} {
 			name := command + "/plain"
 			args := []string{command}
@@ -261,7 +261,7 @@ func TestLogging(t *testing.T) {
 }
 
 func TestJSONFailuresWithLogging(t *testing.T) {
-	for _, command := range []string{"lint", "audit"} {
+	for _, command := range []string{"audit"} {
 		for _, flag := range []string{"--verbose", "--log-level=debug"} {
 			t.Run(command+"/"+flag, func(t *testing.T) {
 				status, stdout, stderr := run(command, "--json", flag)
