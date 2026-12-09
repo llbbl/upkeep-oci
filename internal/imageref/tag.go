@@ -80,7 +80,8 @@ func Best(current Tag, candidates []string) (Update, bool) {
 	for _, raw := range candidates {
 		candidate := ParseTag(raw)
 		if candidate.Unversioned || len(candidate.Version) != len(current.Version) ||
-			candidate.Prefix != current.Prefix || candidate.Family != current.Family {
+			candidate.Prefix != current.Prefix || candidate.Family != current.Family ||
+			(candidate.VariantVersion == "") != (current.VariantVersion == "") {
 			continue
 		}
 		mainOrder := compareNumbers(candidate.Version, current.Version)

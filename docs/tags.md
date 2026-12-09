@@ -21,6 +21,8 @@ Updates preserve the style of the tag you use:
 - Variants stay in the same family. `alpine3.20` and `alpine3.21` belong to
   `alpine`; `bookworm`, `slim-bookworm`, `slim` and no variant are separate
   families. A family's trailing numeric version is compared separately.
+  Suggestions preserve whether the variant has a version: `alpine` only
+  suggests `alpine`, while `alpine3.20` only suggests versioned `alpine` variants.
   A numeric-only suffix such as `-42` is a distinct variant; it does not share
   the family of a bare tag.
 - The highest main version wins, then the highest variant version for that
@@ -55,6 +57,8 @@ is never suggested.
 | `22-alpine3.20` | `24-alpine3.21` | Major; variant version `3.20` → `3.21` |
 | `22-alpine3.20` | `22-alpine3.21` | Variant; variant version `3.20` → `3.21` |
 | `22-alpine3.20` | `22-alpine3.19` | No update |
+| `1.22-alpine` | `1.27-alpine3.25` | Variant gains a version; not suggested |
+| `1.22-alpine3.19` | `1.27-alpine` | Variant loses its version; not suggested |
 | `17.5-bookworm` | `17.6-bookworm` | Minor |
 | `17.5-bookworm` | `18.1-slim-bookworm` | Different family; not suggested |
 | `3.13-slim` | `3.14-slim` | Minor |
