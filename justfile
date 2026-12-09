@@ -52,8 +52,8 @@ format-check:
 tidy-check:
     go mod tidy -diff
 
-# Run formatting, vet, lint, module and test checks in order.
-check: format-check vet lint tidy-check test
+# Run formatting, vet, lint, module, build and test checks in order.
+check: format-check vet lint tidy-check build test
 
 # Write coverage.out and print total test coverage.
 coverage:
