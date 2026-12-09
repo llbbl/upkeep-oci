@@ -62,8 +62,8 @@ func TestEquivalentVersionForms(t *testing.T) {
 		{"equivalent prerelease only", "1.2-rc1-alpine3.20", []string{"1.2-rc.1-alpine3.020"}, "", "", nil},
 		{"different prerelease", "1.2-rc1-alpine3.20", []string{"1.2-rc.2-alpine3.21"}, "1.2-rc.2-alpine3.21", Patch, &VersionChange{"3.20", "3.21"}},
 		{"different variant", "22-alpine3.020", []string{"24-alpine3.21"}, "24-alpine3.21", Major, &VersionChange{"3.020", "3.21"}},
-		{"explicit zero to absent", "1-build0", []string{"2-build"}, "2-build", Major, &VersionChange{"0", ""}},
-		{"absent to explicit zero", "1-build", []string{"2-build0"}, "2-build0", Major, &VersionChange{"", "0"}},
+		{"explicit zero to absent", "1-build0", []string{"2-build"}, "", "", nil},
+		{"absent to explicit zero", "1-build", []string{"2-build0"}, "", "", nil},
 		{"absent on both sides", "1-build", []string{"2-build"}, "2-build", Major, nil},
 	})
 }

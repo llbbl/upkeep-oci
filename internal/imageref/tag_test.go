@@ -149,9 +149,22 @@ func TestBestVariantVersion(t *testing.T) {
 		{"highest variant", "22-alpine3.9", []string{"22-alpine3.10", "22-alpine3.11", "22-alpine3.8"}, "22-alpine3.11", Variant, &VersionChange{"3.9", "3.11"}},
 		{"main first then variant", "22-alpine3.20", []string{"22-alpine3.99", "24-alpine3.21", "24-alpine3.22", "24-alpine3.9"}, "24-alpine3.22", Major, &VersionChange{"3.20", "3.22"}},
 		{"new main lower variant", "22-alpine3.20", []string{"24-alpine3.19"}, "24-alpine3.19", Major, &VersionChange{"3.20", "3.19"}},
-		{"version introduced", "22-alpine", []string{"22-alpine3.20"}, "22-alpine3.20", Variant, &VersionChange{"", "3.20"}},
+		{"version introduced", "22-alpine", []string{"22-alpine3.20"}, "", "", nil},
 		{"older variant", "22-alpine3.20", []string{"22-alpine3.19", "22-alpine3.9", "22-alpine3.020", "22-alpine"}, "", "", nil},
 		{"unversioned family unchanged", "22-alpine", []string{"22-alpine", "22-bookworm"}, "", "", nil},
+	})
+}
+
+func TestBestVariantVersionPresence(t *testing.T) {
+	checkBest(t, []bestCase{
+		{"unversioned prefers unversioned", "1.22-alpine", []string{"1.27-alpine", "1.27-alpine3.25", "1.27"}, "1.27-alpine", Minor, nil},
+		{"unversioned rejects versioned", "1.22-alpine", []string{"1.27-alpine3.25"}, "", "", nil},
+		{"versioned prefers versioned", "1.22-alpine3.19", []string{"1.27-alpine", "1.27-alpine3.25"}, "1.27-alpine3.25", Minor, &VersionChange{"3.19", "3.25"}},
+		{"versioned rejects unversioned", "1.22-alpine3.19", []string{"1.27-alpine"}, "", "", nil},
+		{"bookworm unaffected", "17.5-bookworm", []string{"17.6-bookworm"}, "17.6-bookworm", Minor, nil},
+		{"slim unaffected", "3.13-slim", []string{"3.14-slim"}, "3.14-slim", Minor, nil},
+		{"variant only preserved", "22-alpine3.20", []string{"22-alpine3.21"}, "22-alpine3.21", Variant, &VersionChange{"3.20", "3.21"}},
+		{"main and variant change preserved", "22-alpine3.20", []string{"24-alpine3.21"}, "24-alpine3.21", Major, &VersionChange{"3.20", "3.21"}},
 	})
 }
 
