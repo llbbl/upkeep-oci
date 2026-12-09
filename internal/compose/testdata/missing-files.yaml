@@ -1,0 +1,15 @@
+services:
+  web:
+    image: nginx:1.27
+    env_file: ./missing.env
+    label_file: ./missing.labels
+    volumes:
+      - ./missing-bind:/data
+    secrets: [password]
+    configs: [config]
+secrets:
+  password:
+    file: ./missing-secret
+configs:
+  config:
+    file: ./missing-config

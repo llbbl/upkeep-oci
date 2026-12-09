@@ -1,0 +1,7 @@
+include:
+  - ./sibling/base.yaml
+  - path: [./sibling/other.yaml]
+    env_file: ./missing-include.env
+services:
+  web:
+    image: nginx:1.27

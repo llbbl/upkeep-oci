@@ -1,0 +1,6 @@
+x-imports: &imports
+  - does-not-exist.yaml
+include: *imports
+services:
+  api:
+    image: alpine:3.23

@@ -1,0 +1,3 @@
+include:
+  - path: ./project/compose.yaml
+    project_directory: ./project/app

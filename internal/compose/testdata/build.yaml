@@ -1,0 +1,15 @@
+services:
+  short:
+    build: ./short
+  long:
+    build:
+      context: ./long
+      dockerfile: deploy/Dockerfile.prod
+  both:
+    image: example/app:2
+    build:
+      context: ./app
+  inline:
+    build:
+      context: ./inline
+      dockerfile_inline: FROM alpine:3.21

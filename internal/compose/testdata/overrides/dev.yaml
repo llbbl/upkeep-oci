@@ -1,0 +1,4 @@
+services:
+  app:
+    image: nginx:2
+    build: ./dev

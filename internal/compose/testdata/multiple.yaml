@@ -1,0 +1,8 @@
+services:
+  web:
+    image: nginx:1.27
+  db:
+    image: postgres:17
+    profiles: [db]
+  cache:
+    image: redis:7
