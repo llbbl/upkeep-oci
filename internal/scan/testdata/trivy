@@ -1,0 +1,68 @@
+#!/bin/sh
+base=${0%/*}
+printf '%s\n' "$@" >> "$base/calls"
+printf '%s\n' END >> "$base/calls"
+pwd > "$base/cwd"
+/usr/bin/env > "$base/environment"
+if [ "$1" = --version ]; then
+  printf '%s\n' 'Trivy fixture version 1'
+  exit 0
+fi
+if [ "$2" = --help ]; then
+  if [ -f "$base/unsupported" ]; then
+    printf '%s\n' 'image --format table'
+  else
+    printf '%s\n' 'image --format json --scanners vuln --image-src remote --config string --ignorefile string --quiet --timeout duration'
+  fi
+  exit 0
+fi
+help=false
+image=
+for arg do
+  [ "$arg" != --help ] || help=true
+  if [ "$arg" = -- ] && [ -f "$base/no-separator" ]; then exit 3; fi
+  image=$arg
+done
+if [ "$help" = true ]; then exit 0; fi
+printf '%s\n' "$image" >> "$base/scans"
+case "$image" in
+  */proxy:1)
+    printf '%s\n' 'proxy http://user:secret@proxy.invalid:3128 refused' >&2
+    exit 7 ;;
+  */address:1)
+    printf '%s\n' 'maintainer@example.invalid rejected the pull' >&2
+    exit 7 ;;
+  */long-proxy:1)
+    printf '%s' 'http://' >&2
+    i=0
+    while [ "$i" -lt 3000 ]; do printf u >&2; i=$((i+1)); done
+    printf '%s\n' ':secret@proxy.invalid refused' >&2
+    exit 7 ;;
+  */fail:1)
+    printf 'private diagnostic\033[31m\n' >&2
+    exit 7 ;;
+  */long-error:1)
+    i=0
+    while [ "$i" -lt 3000 ]; do printf x >&2; i=$((i+1)); done
+    printf 'TAIL\033' >&2
+    exit 7 ;;
+  */bad:1)
+    printf 'JSON diagnostic\033[31m' >&2
+    printf '%s\n' 'not JSON'
+    exit 0 ;;
+  */shape:1) printf '%s\n' '{}'; exit 0 ;;
+  */large:1)
+    i=0
+    while [ "$i" -lt 10000 ]; do printf '0123456789abcdef'; i=$((i+1)); done
+    exit 0 ;;
+  */hang:1)
+    /bin/sleep 60 &
+    printf '%s\n' "$!" > "$base/child"
+    wait
+    exit 0 ;;
+  */empty:1)
+    printf '%s\n' '{"SchemaVersion":2,"ArtifactName":"empty:1","Results":[]}'
+    exit 0 ;;
+esac
+printf '%s\n' 'successful scanner stderr must be discarded' >&2
+/bin/cat "$base/report.json"

@@ -78,12 +78,10 @@ in use are:
 | --- | --- |
 | `command_failed` | An execution or output failure without a more specific code. |
 | `invalid_arguments` | Rejected arguments; `message` includes usage. |
-| `not_implemented` | A command stub has no implementation yet. |
 
 Help and version output are also not reports and carry no `schema_version`.
 Their existing JSON shapes are `{"help":"..."}` and `{"version":"dev"}`;
-version may also carry `commit` and `date`. The four command stubs still emit
-`not_implemented` on stderr, exit 1, and leave stdout empty.
+version may also carry `commit` and `date`.
 
 The command implementations will add these opt-in gates:
 
@@ -205,6 +203,9 @@ and source gaps use the reason codes documented in [commands](./commands.md).
   "unavailable": [
     {"what": "vulnerability_scan", "reason": "scanner_missing", "detail": "Trivy is not installed"}
   ],
+  "scanner": {"name": "trivy", "version": "", "probed": true, "available": false, "argument_separator": false},
+  "images": [{"image": "docker.io/library/alpine:3.21", "scanned": false, "locations": [{"file": "Dockerfile", "line": 1}]}],
+  "skipped": [],
   "findings": [],
   "summary": {"critical": 0, "high": 0, "moderate": 0, "low": 0, "info": 0, "total": 0}
 }
@@ -212,6 +213,26 @@ and source gaps use the reason codes documented in [commands](./commands.md).
 
 This audit example exits 1: its zero counts describe the findings it could report,
 while `complete` and `unavailable` make clear that no scan established safety.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `scanner` | object | Scanner name, version (empty when unknown), `probed`, availability of the required scan, and `argument_separator` indicating whether the capability probe accepted `--`. |
+| `scanner.probed` | boolean | Whether scanner discovery and capability inspection were attempted. When false, `available` and `argument_separator` carry no measurement; the human summary says not probed. |
+| `images` | array of objects | Distinct canonical resolved images, sorted by image, including those that could not be scanned. Empty is `[]`. |
+| `images[].image` | string | Image re-rendered from its parsed registry, repository, tag and digest. |
+| `images[].scanned` | boolean | A valid scanner report was obtained for this image. A successful scan with no findings is still true. |
+| `images[].locations` | array of locations | Every source location for this image, sorted by file and line, without duplicates. |
+| `skipped` | array of objects | Unresolved references, with `image`, explanatory `reason` and `locations`. Also recorded in `unavailable`. Empty is `[]`. |
+| `findings` | array of objects | One vulnerability per advisory, package and image, ordered by image then descending severity, advisory ID and package. Empty is `[]`. |
+| `findings[].advisory_id` | string | Advisory identifier, such as a CVE ID. |
+| `findings[].image` | string | Canonical image, matching an entry in `images`. |
+| `findings[].package` | string | Affected package name. |
+| `findings[].installed_version` | string | Reported installed version, empty when unknown. |
+| `findings[].fixed_version` | string | Scanner's fixed version or versions, empty when no fix is reported. |
+| `findings[].fix_available` | boolean | The scanner supplied a nonblank fixed version. |
+| `findings[].severity` | severity | One of the five shared severities; Trivy `MEDIUM` becomes `moderate` and `UNKNOWN` becomes `info`. |
+| `findings[].title` | string | Scanner's advisory title, empty when absent. |
+| `summary` | severity summary | Counts of deduplicated findings, including all five severity counts and `total`. |
 
 ## Golden output tests
 

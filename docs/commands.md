@@ -181,3 +181,80 @@ and make the report incomplete. Evaluation continues for the severity gate
 and suppression count; severity totals count only the listed findings.
 Values quoted in finding messages are limited
 to 200 bytes, including an ellipsis when shortened.
+
+## audit
+
+```sh
+upkeep-oci audit [path] [--file <name> ...] [--fail-on <severity>] [--json]
+```
+
+Audits the registry images referenced by Dockerfiles and Compose files through
+Trivy. It uses the same path, `--file`, discovery, interpolation and location
+rules as `detect`. It scans each resolved image once, including references in
+build Dockerfiles, without building or using locally cached Docker images.
+Equivalent Docker Hub names share a scan and combine their source locations.
+Unresolved references are skipped with their locations and missing variables;
+they make the report incomplete.
+
+Install Trivy separately on macOS with `brew install trivy`, or follow the
+[Trivy installation guide](https://trivy.dev/docs/latest/getting-started/installation/)
+for your platform. Trivy needs network access to the registry and its advisory
+databases. No Docker daemon is needed. An executable's version alone is not
+enough: audit inspects `trivy image --help` for the required flags and JSON,
+vulnerability and remote-image support, then probes the exact flags with help.
+The report records whether detection was attempted, the version, availability and whether the argument separator
+`--` was accepted; scans use that separator when supported.
+No valid resolved images means the scanner is not probed; `scanner.probed` is
+false, so its availability and argument-separator fields are unmeasured.
+
+JSON stdout is one [audit report](./schema.md#audit), even when no image could
+be scanned. It includes normalized findings, all image locations, scan status,
+skipped references, unavailable measurements and severity counts. Trivy `MEDIUM`
+maps to `moderate`, and `UNKNOWN` maps to `info`. The same advisory and package
+in the same image is counted once. Without `--json`, counts precede image groups,
+whose findings are ordered by severity, then skipped and unavailable entries.
+All untrusted strings are escaped for safe terminal display.
+
+Findings exit 0 by default. `--fail-on critical|high|moderate|low|info` rejects
+findings at the selected severity or above with exit 1, after the full report
+is printed. Invalid or empty gate values exit 2. A partial scan with at least
+one measured image exits 0; if no image could be measured it exits 1. An empty
+repository needs no scanner and exits 0 with an empty, complete report.
+
+### Scanner isolation and limits
+
+Scans are sequential and limited to 100 distinct valid images per invocation.
+Each process has a ten-minute timeout, and its entire process group is killed
+on timeout or interruption. Each process's combined stdout and stderr is limited
+to 64 MiB; exceeding it fails that image. The findings kept for one image, and
+for one run, are limited to 16 MiB as written in the report, about 40,000
+typical findings; an image that would pass the limit is
+reported as `finding_limit` and none of its findings are listed. Capability
+probes use a one-second
+timeout and smaller output bounds. Image references are validated and rendered
+from parsed components before any scan, and passed as a single argument.
+The configured deadline is also passed through Trivy's `--timeout` flag.
+Trivy is found on PATH as a shell finds it. If that executable, or the file it
+links to, is inside the scan root, it is not run and every image is reported
+as `scanner_unavailable`; audit does not look further along PATH for another.
+A relative or empty PATH entry is never used.
+
+Trivy runs in an empty temporary directory outside the repository, removed
+afterwards. Configuration and ignore files are explicitly disabled with
+`/dev/null`, so nothing in the repository can alter its flags or filtering.
+It inherits your environment, including proxy settings, Docker credentials
+and its database cache in your home directory, except variables whose names
+start with `TRIVY_`: a filter exported in a shell cannot hide findings from
+a report that says it is complete.
+
+A failed image does not stop the others. A report explicitly identifying a
+non-image artifact is rejected. Unavailable reasons include
+`scanner_missing`, `scanner_unsupported`, `scanner_unavailable`, `scanner_failed`,
+`scanner_timeout`, `scanner_interrupted`, `scanner_invalid_json`,
+`output_too_large`, `finding_limit`, `invalid_reference`, `unresolved_reference`
+and `image_limit`,
+alongside discovery's file gaps. Successful scanner stderr is discarded. A failed
+scan includes at most the last 2 KiB of its stderr, with control characters
+escaped and the user and password of any URL replaced by `[redacted]`,
+in its unavailable detail, including when a successful process printed
+malformed JSON.
