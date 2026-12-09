@@ -219,14 +219,7 @@ func (f *File) addReference(ref Reference, earlier int) {
 }
 
 func sourceName(name string) string {
-	if filepath.IsAbs(name) {
-		if cwd, err := os.Getwd(); err == nil {
-			if relative, err := filepath.Rel(cwd, name); err == nil {
-				name = relative
-			}
-		}
-	}
-	return filepath.ToSlash(filepath.Clean(name))
+	return filepath.ToSlash(filepath.Clean(output.FromWorkdir(name)))
 }
 
 func locatedError(name string, line int, err error) error {

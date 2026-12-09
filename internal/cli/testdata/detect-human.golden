@@ -1,0 +1,21 @@
+3 container files, 5 image references
+  Dockerfile (dockerfile)
+  app/release.recipe (dockerfile)
+  compose.yaml (compose)
+Images:
+  alpine:3.21
+    Dockerfile:4
+    app/release.recipe:1
+    compose.yaml:11
+  busybox:1.37
+    Dockerfile:3
+  nginx:1.27
+    compose.yaml:3
+  node:22-alpine
+    Dockerfile:2
+  postgres:${POSTGRES_VERSION} (unresolved: POSTGRES_VERSION)
+    compose.yaml:5
+Tools:
+  docker: Docker version 29.0.0
+  trivy: present (version unknown)
+  grype: missing

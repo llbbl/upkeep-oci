@@ -1,7 +1,6 @@
 package compose
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -14,12 +13,7 @@ func location(path string, node *yaml.Node) output.Location {
 	if node != nil {
 		line = node.Line
 	}
-	if cwd, err := os.Getwd(); err == nil {
-		if rel, err := filepath.Rel(cwd, path); err == nil {
-			path = rel
-		}
-	}
-	return output.Location{File: filepath.ToSlash(path), Line: line}
+	return output.Location{File: filepath.ToSlash(output.FromWorkdir(path)), Line: line}
 }
 
 func keyNode(node *yaml.Node, key string) *yaml.Node {
