@@ -140,14 +140,35 @@ and source gaps use the reason codes documented in [commands](./commands.md).
   "schema_version": 1,
   "complete": false,
   "unavailable": [
-    {"what": "registry.example/app:1.0.0", "reason": "registry_failed", "detail": "Registry request timed out"}
+    {"what": "registry.example/app:1.0.0", "reason": "registry_timeout", "detail": "list tags: registry request timed out"}
   ],
   "images": [
     {"image": "node", "current": "22.1.0-alpine", "latest": "22.2.0-alpine", "update_type": "minor", "locations": [{"file": "Dockerfile", "line": 1}]}
   ],
-  "summary": {"total": 2, "checked": 1, "outdated": 1, "major": 0, "minor": 1, "patch": 0}
+  "digest_drift": [],
+  "unversioned": [],
+  "unresolved": [],
+  "summary": {"total": 2, "checked": 1, "outdated": 1, "major": 0, "minor": 1, "patch": 0, "variant": 0}
 }
 ```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `images` | array of objects | Successful tag checks, in canonical reference order. Empty is `[]`. The same repository may occur with different current tags or pinned digests. |
+| `images[].image` | string | Repository in familiar form, without tag or digest; custom registry hosts are retained. |
+| `images[].current` | string | Current tag. |
+| `images[].latest` | string | Best comparable tag, or the current tag when no newer candidate exists. |
+| `images[].update_type` | string | `major`, `minor`, `patch`, `variant`, or `""` when up to date. |
+| `images[].variant_version_change` | object, optional | `from` and `to` strings when the variant version changes, including alongside a main-version update. |
+| `images[].note` | string, optional | Release-note and backup reminder for major updates of a listed stateful service. |
+| `images[].locations` | array of locations | All source locations, sorted by file and line, without duplicates. |
+| `digest_drift` | array of objects | Changed digests only. Empty is `[]`. Each entry has `image` (full familiar pinned reference), `current` (pinned digest), `latest` (tag's present digest), and `locations`. |
+| `unversioned` | array of objects | Skipped unversioned or absent tags. Each has `image`, a human-readable `reason`, and `locations`. Empty is `[]`. |
+| `unresolved` | array of objects | Skipped unresolved references. Each has the parser's `image` (or its raw expression for an empty expansion), a human-readable `reason` naming missing variables or explaining the empty expansion, and `locations`. Empty is `[]`. |
+| `summary.total` | integer | Distinct references across successful, skipped and unavailable results. Resolved aliases share one count. |
+| `summary.checked` | integer | Images with at least one successful tag or digest check. |
+| `summary.outdated` | integer | Sum of the four update-classification counts; excludes digest drift. |
+| `summary.major`, `summary.minor`, `summary.patch`, `summary.variant` | integers | Counts of outdated tags by classification, including zero counts. |
 
 ### lint
 
