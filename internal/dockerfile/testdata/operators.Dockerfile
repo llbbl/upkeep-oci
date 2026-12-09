@@ -1,0 +1,5 @@
+ARG SET=yes
+ARG EMPTY=
+FROM alpine:${SET:+3.23}${MISSING:+$UNUSED}${EMPTY:+$UNUSED}
+FROM alpine:${SET:-$UNUSED}
+FROM alpine:${EMPTY:-${OTHER:-3.23}}
