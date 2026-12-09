@@ -1,0 +1,6 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      dockerfile_inline: FROM alpine:3.21

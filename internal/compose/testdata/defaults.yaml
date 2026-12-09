@@ -1,0 +1,7 @@
+services:
+  soft:
+    image: postgres:${TAG:-17}
+  hard:
+    image: postgres:${TAG-17}
+  nested:
+    image: postgres:${OUTER:-${INNER:-17}}

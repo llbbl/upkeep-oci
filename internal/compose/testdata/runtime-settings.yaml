@@ -1,0 +1,14 @@
+version: "3.8"
+services:
+  web:
+    image: nginx:${TAG}
+    environment:
+      PASSWORD: ${PASSWORD}
+    read_only: "yes"
+    deploy:
+      replicas: ${REPLICAS:-2}
+    networks: [external]
+networks:
+  external:
+    external:
+      name: legacy-network

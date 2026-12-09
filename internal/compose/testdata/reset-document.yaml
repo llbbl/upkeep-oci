@@ -1,0 +1,11 @@
+services:
+  api:
+    image: alpine:3.23
+    build: .
+    deploy:
+      replicas: 2
+---
+services:
+  api:
+    image: !reset null
+    deploy: !reset null

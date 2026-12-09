@@ -1,0 +1,7 @@
+services:
+  base:
+    build: ./src
+  app:
+    extends: base
+    build:
+      dockerfile: Dockerfile.dev
