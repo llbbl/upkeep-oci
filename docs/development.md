@@ -4,6 +4,13 @@ Install Go 1.25 or later, `just` and golangci-lint v2. The recipes and linter
 configuration were checked with just 1.46.0 and golangci-lint 2.14.0. Tests run
 offline without Docker or scanners.
 
+CI runs `just check` on every pull request and push to `main`, using Go from
+`go.mod`, just 1.46.0 and golangci-lint 2.14.0. The linter stays on the v2 line
+used by `.golangci.yml`. Use `go version`, `just --version` and
+`golangci-lint version` to compare your local tools with CI. The module check
+uses `go mod tidy -diff` and fails if `go.mod` or `go.sum` needs to change.
+The checks run in order: formatting, vet, lint, module drift, build and tests.
+
 Run recipes from the repository root. `just` and `just help` list them.
 
 | Recipe | Purpose |
@@ -17,7 +24,7 @@ Run recipes from the repository root. `just` and `just help` list them.
 | `just format` | Format all Go files. |
 | `just format-check` | Report unformatted files and fail if any are found. |
 | `just tidy-check` | Report needed module changes without modifying files. |
-| `just check` | Run formatting, vet, lint, module and test checks in order. |
+| `just check` | Run formatting, vet, lint, module, build and test checks in order. |
 | `just coverage` | Write the ignored `coverage.out` profile and print the total. |
 | `just install-local` | Build and install to `UPKEEP_OCI_INSTALL_DIR` or `~/.local/bin`. |
 
