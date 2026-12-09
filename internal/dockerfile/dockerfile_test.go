@@ -2,7 +2,9 @@ package dockerfile
 
 import (
 	"errors"
+	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/llbbl/upkeep-oci/internal/output"
 	"github.com/moby/buildkit/frontend/dockerfile/instructions"
+	"github.com/moby/buildkit/frontend/dockerfile/shell"
 )
 
 func TestParseFixtures(t *testing.T) {
@@ -230,4 +233,179 @@ func unresolved(raw string, kind SourceKind, line int, variables ...string) Refe
 func withPlatform(ref Reference, raw, value string) Reference {
 	ref.RawPlatform, ref.Platform = raw, value
 	return ref
+}
+
+func TestExpansionIsBounded(t *testing.T) {
+	doubling := func(first string, steps int) string {
+		var b strings.Builder
+		b.WriteString("ARG A0=" + first + "\n")
+		for i := 1; i <= steps; i++ {
+			fmt.Fprintf(&b, "ARG A%d=$A%d$A%d\n", i, i-1, i-1)
+		}
+		fmt.Fprintf(&b, "FROM alpine:$A%d\n", steps)
+		return b.String()
+	}
+	t.Run("unresolved names stay distinct", func(t *testing.T) {
+		args := &arguments{values: map[string]argument{}, lex: shell.NewLex('\\'), escape: '\\'}
+		value, err := args.expand("$X$X")
+		for i := 0; err == nil && i < 16; i++ {
+			args.values[fmt.Sprintf("A%d", i)] = value
+			value, err = args.expand(fmt.Sprintf("$A%d$A%d", i, i))
+		}
+		if err != nil || !reflect.DeepEqual(value.missing, []string{"X"}) {
+			t.Fatalf("missing has %d entries, %v", len(value.missing), err)
+		}
+	})
+	t.Run("resolved value too large", func(t *testing.T) {
+		_, err := ParseReader("Dockerfile", strings.NewReader(doubling("xx", 16)))
+		if err == nil || !strings.Contains(err.Error(), "exceeds 64 KiB") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("total too large", func(t *testing.T) {
+		var b strings.Builder
+		b.WriteString("ARG BIG=" + strings.Repeat("x", 60<<10) + "\n")
+		for i := range 80 {
+			fmt.Fprintf(&b, "ARG C%d=$BIG\n", i)
+		}
+		b.WriteString("FROM alpine:3.23\n")
+		_, err := ParseReader("Dockerfile", strings.NewReader(b.String()))
+		if err == nil || !strings.Contains(err.Error(), "exceed 4 MiB") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("too many unresolved names", func(t *testing.T) {
+		var b strings.Builder
+		b.WriteString("ARG MANY=")
+		for i := range 1100 {
+			fmt.Fprintf(&b, "$N%d", i)
+		}
+		b.WriteString("\nFROM alpine:$MANY\n")
+		_, err := ParseReader("Dockerfile", strings.NewReader(b.String()))
+		if err == nil || !strings.Contains(err.Error(), "unresolved variables") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("pattern substitution", func(t *testing.T) {
+		f, err := ParseReader("Dockerfile", strings.NewReader("ARG V=1.2.3.4\nFROM app:${V//./-build-}\n"))
+		if err != nil || f.References[0].Resolved != "app:1-build-2-build-3-build-4" {
+			t.Fatalf("references = %#v, %v", f, err)
+		}
+	})
+	t.Run("substitution multiplies", func(t *testing.T) {
+		dots, filler := strings.Repeat(".", 3000), strings.Repeat("x", 3000)
+		_, err := ParseReader("Dockerfile", strings.NewReader("ARG V="+dots+"\nFROM app:${V//./"+filler+"}\n"))
+		if err == nil || !strings.Contains(err.Error(), "exceed 4 MiB") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("replacing a prefix across a list", func(t *testing.T) {
+		primary, mirror := "111122223333.dkr.ecr.us-east-1.amazonaws.com/platform", "111122223333.dkr.ecr.us-west-2.amazonaws.com/platform"
+		var images []string
+		for _, name := range []string{"api", "worker", "scheduler", "gateway", "billing", "search", "mailer", "reports", "admin"} {
+			images = append(images, primary+"/"+name+":2.4.1")
+		}
+		source := "ARG PRIMARY=" + primary + "\nARG MIRROR=" + mirror + "\nARG IMAGES=" + strings.Join(images, ",") + "\n" +
+			"ARG REGIONAL=\"${MIRROR%/}/index:2.4.1,${OVERRIDE:-${IMAGES//$PRIMARY/$MIRROR}}\"\nARG FIRST=${REGIONAL%%,*}\nFROM $FIRST\n"
+		f, err := ParseReader("Dockerfile", strings.NewReader(source))
+		if err != nil || f.References[0].Resolved != mirror+"/index:2.4.1" {
+			t.Fatalf("references = %#v, %v", f, err)
+		}
+	})
+	t.Run("pattern built by a substitution", func(t *testing.T) {
+		for _, form := range []string{"${X/${V//?/$R}/y}", "${X%${V//?/$R}}", "${X##${V//?/$R}}"} {
+			source := "ARG V=" + strings.Repeat("a", 300) + "\nARG R=" + strings.Repeat("b", 300) + "\nARG X=zzzz\nFROM app:" + form + "\n"
+			_, err := ParseReader("Dockerfile", strings.NewReader(source))
+			if err == nil || !strings.Contains(err.Error(), "exceeds 64 KiB") {
+				t.Fatalf("%s: error = %v", form, err)
+			}
+		}
+	})
+	t.Run("unrelated long value", func(t *testing.T) {
+		policy := strings.Repeat("x", 8<<10)
+		f, err := ParseReader("Dockerfile", strings.NewReader("ARG POLICY="+policy+"\nARG V=1\nFROM alpine:$V$V$V$V$V$V$V$V\n"))
+		if err != nil || f.References[0].Resolved != "alpine:11111111" {
+			t.Fatalf("references = %#v, %v", f, err)
+		}
+	})
+	t.Run("retained names count", func(t *testing.T) {
+		var b strings.Builder
+		b.WriteString("ARG G=")
+		for i := range 1000 {
+			fmt.Fprintf(&b, "$N%d", i)
+		}
+		for i := range 300 {
+			fmt.Fprintf(&b, "\nARG A%d=$G", i)
+		}
+		b.WriteString("\nFROM alpine:3.23\n")
+		_, err := ParseReader("Dockerfile", strings.NewReader(b.String()))
+		if err == nil || !strings.Contains(err.Error(), "exceed 4 MiB") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("adjacent substitutions", func(t *testing.T) {
+		for source, want := range map[string]string{
+			"ARG GO_VERSION=v1.22.5\nARG ALPINE_VERSION=v3.20\nFROM golang:${GO_VERSION/v/}-alpine${ALPINE_VERSION/v/}\n":     "golang:1.22.5-alpine3.20",
+			"ARG VERSION=1.2.3+ci.7\nARG PLATFORM=linux/arm64\nFROM ghcr.io/acme/runner:${VERSION//+/-}-${PLATFORM//\\//-}\n": "ghcr.io/acme/runner:1.2.3-ci.7-linux-arm64",
+		} {
+			f, err := ParseReader("Dockerfile", strings.NewReader(source))
+			if err != nil || f.References[0].Resolved != want {
+				t.Fatalf("references = %#v, %v", f, err)
+			}
+		}
+	})
+	t.Run("references count towards the total", func(t *testing.T) {
+		source := "ARG V=" + strings.Repeat("x", 60<<10) + strings.Repeat("\nFROM $V", 100) + "\n"
+		_, err := ParseReader("Dockerfile", strings.NewReader(source))
+		if err == nil || !strings.Contains(err.Error(), "exceed 4 MiB") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("ordinary values pass", func(t *testing.T) {
+		long := strings.Repeat("x", 8<<10)
+		f, err := ParseReader("Dockerfile", strings.NewReader("ARG P="+long+"\nARG V=3.23\nFROM alpine:$V\n"))
+		if err != nil || f.References[0].Resolved != "alpine:3.23" {
+			t.Fatalf("references = %#v, %v", f, err)
+		}
+	})
+}
+
+// The bound is only safe if it is never below what the lexer builds, so compare the two on hand-picked
+// words and on random ones assembled from every piece of syntax the scan treats specially.
+func TestBoundCoversExpansion(t *testing.T) {
+	for _, escape := range []rune{'\\', '`'} {
+		args := &arguments{lex: shell.NewLex(escape), escape: escape, values: map[string]argument{
+			"V": {text: "1.2.3.4"}, "B": {text: "}}/}}/}}"}, "D": {text: "$0$0"}, "E": {}, "@": {text: strings.Repeat("z", 40)}, "S": {text: "/}/}/}/}/}/}/}/}"}, "1": {text: "one"}, "1a": {text: strings.Repeat("y", 40)},
+		}}
+		check := func(word string) {
+			t.Helper()
+			read, size := args.bound(word)
+			if read > maxValue || size > maxTotal {
+				return
+			}
+			if got, _, err := args.lex.ProcessWord(word, args); err == nil && int64(len(got)) > size {
+				t.Fatalf("escape %q: %q expands to %d bytes, bound %d", escape, word, len(got), size)
+			}
+		}
+		long := strings.Repeat("x", 16)
+		for _, word := range []string{
+			"${V//./-build-}", "${V//?/'$0$0$0'}", "${V//?/$D$D}", "${V//*/$D$D$D$D}", "${V///xx}", "$1a$1a$1a", "$@$@$@", "${@}${@}",
+			"${B//}/xxxx}", "${B//\\}/xxxx}", "${V//./\\}xxxxxxxx}", "${V//./\"}}}}}}}}\"}", "${V//./'}'xxxxxxxx}",
+			"${V//${B/\\}/.}/${V//./xx}}", "${E:-${V//./xx}}yy", "${V//./<<}xxxxxxxx}", "${B//\\//${B//\\}/xx}}",
+			"\"${B//?/" + long + "}\"", "\"${B//?/'}'" + long + "}\"", "'${B//'${B//?/" + long + "}", "\"${S//\\/}/" + long + "}\"",
+			"${B//}/" + long + "}", "${B//?/\\}" + long + "}", "${B//?/`}" + long + "}", "${B//?/'}'" + long + "}",
+			"${B//?/\"}\"" + long + "}", "${S//\\/}/" + long + "}", "${S//`/}/" + long + "}",
+		} {
+			check(word)
+		}
+		pieces := []string{"${V//", "${S//", long, "${B//", "${V/", "${E:-", "${D", "$V", "$D", "$1a", "$@", "}", "}", "/", "/", "\\", "`", "'", "\"", "<", "?", ".", "*", "x", "$0"}
+		random := rand.New(rand.NewPCG(1, 2))
+		for range 50000 {
+			var word strings.Builder
+			for range 1 + random.IntN(10) {
+				word.WriteString(pieces[random.IntN(len(pieces))])
+			}
+			check(word.String())
+		}
+	}
 }
