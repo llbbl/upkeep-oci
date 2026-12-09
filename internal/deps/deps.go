@@ -214,11 +214,16 @@ func registryGap(image, operation string, err error) output.Unavailable {
 		{registry.ErrRateLimited, "registry_rate_limited"}, {registry.ErrTimeout, "registry_timeout"},
 		{registry.ErrNetwork, "registry_network"}, {registry.ErrInvalid, "registry_invalid"},
 		{registry.ErrPageLimit, "registry_page_limit"}, {context.Canceled, "registry_canceled"},
+		{registry.ErrCredentialHelper, "registry_credential_helper"},
 	} {
 		if errors.Is(err, kind.err) {
 			reason, detail = kind.reason, kind.err.Error()
 			break
 		}
+	}
+	var failure *registry.Error
+	if errors.As(err, &failure) && failure.Detail != "" {
+		detail = failure.Detail
 	}
 	return output.Unavailable{What: image, Reason: reason, Detail: operation + ": " + detail}
 }

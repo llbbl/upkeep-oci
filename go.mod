@@ -6,6 +6,8 @@ toolchain go1.27.4
 
 require (
 	github.com/compose-spec/compose-go/v2 v2.17.0
+	github.com/docker/cli v29.9.3+incompatible
+	github.com/docker/docker-credential-helpers v0.9.9
 	github.com/go-git/go-git/v5 v5.16.3
 	github.com/google/go-containerregistry v0.22.1
 	github.com/moby/buildkit v0.35.1
@@ -17,8 +19,6 @@ require (
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/containerd/typeurl/v2 v2.3.0 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
-	github.com/docker/cli v29.9.3+incompatible // indirect
-	github.com/docker/docker-credential-helpers v0.9.9 // indirect
 	github.com/docker/go-connections v0.7.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 // indirect

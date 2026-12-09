@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -387,5 +388,122 @@ func TestDepsUnresolvedSpellingsOfOneImage(t *testing.T) {
 	report := decodeDeps(t, stdout)
 	if status != 0 || stderr != "" || report.Summary.Total != 1 || len(report.Unresolved) != 1 || report.Unresolved[0].Image != "alpine:3.20" || len(report.Unresolved[0].Locations) != 2 {
 		t.Fatalf("status=%d report=%+v stderr=%q", status, report, stderr)
+	}
+}
+
+func TestDepsCredentialHelpers(t *testing.T) {
+	if os.Getenv("UPKEEP_TEST_HELPER_CHILD") == "1" {
+		status := runWithServices([]string{"deps", "--json"}, output.New(os.Stdout, os.Stderr), fakeTools,
+			func() deps.Registry { return registry.New(registry.Options{}) })
+		os.Exit(status)
+	}
+	documentation, err := os.ReadFile("../../docs/commands.md")
+	if err != nil || strings.Contains(string(documentation), "helpers write their own messages directly to stderr") || !strings.Contains(string(documentation), "Credential helper failures appear as `registry_credential_helper`") {
+		t.Fatal("credential helper documentation is missing or still describes stderr leakage")
+	}
+	const helperSecret = "synthetic-helper-secret-34"
+	for _, scenario := range []string{"success", "failure", "partial-failure", "not-found", "invalid-stdout"} {
+		t.Run(scenario, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, key := range []string{"HOME", "DOCKER_CONFIG", "REGISTRY_AUTH_FILE", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME"} {
+				t.Setenv(key, filepath.Join(dir, key))
+			}
+			t.Setenv("DOCKER_AUTH_CONFIG", "")
+			t.Setenv("PATH", dir)
+			t.Setenv("UPKEEP_TEST_HELPER_CHILD", "1")
+			var authenticated, anonymous atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/v2/" {
+					w.Header().Set("WWW-Authenticate", `Basic realm="test"`)
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				user, password, ok := r.BasicAuth()
+				if ok && user == "tester" && password == helperSecret {
+					authenticated.Add(1)
+				} else if r.Header.Get("Authorization") == "" {
+					anonymous.Add(1)
+				} else {
+					t.Error("registry received unexpected credentials")
+				}
+				_, _ = io.WriteString(w, `{"tags":["1","2"]}`)
+			}))
+			defer server.Close()
+			host := strings.TrimPrefix(server.URL, "http://")
+			if err := os.MkdirAll(os.Getenv("DOCKER_CONFIG"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			writeDepsSource(t, filepath.Join(os.Getenv("DOCKER_CONFIG"), "config.json"), `{"credHelpers":{"`+host+`":"noisy"}}`)
+			script := "#!/bin/sh\nprintf '%s' '" + strings.Repeat("x", 3000) + "message' >&2\nprintf '\\033\\t' >&2\n"
+			switch scenario {
+			case "success":
+				script += `printf '%s' '{"Username":"tester","Secret":"` + helperSecret + `"}'`
+			case "not-found":
+				script += `printf '%s' 'credentials not found in native keychain'; exit 1`
+			default:
+				script += `printf '%s' '` + helperSecret + `'`
+				if scenario != "invalid-stdout" {
+					script += "; exit 1"
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, "docker-credential-noisy"), []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			content := "FROM " + host + "/app:1\n"
+			if scenario == "partial-failure" {
+				content += "FROM " + strings.Replace(host, "127.0.0.1", "localhost", 1) + "/good:1\n"
+			}
+			writeDepsSource(t, filepath.Join(dir, "Dockerfile"), content)
+			executable, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(t.Context(), executable, "-test.run=^TestDepsCredentialHelpers$")
+			cmd.Dir = dir
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			err = cmd.Run()
+			failed := scenario == "failure" || scenario == "partial-failure" || scenario == "invalid-stdout"
+			wantStatus := 0
+			if failed && scenario != "partial-failure" {
+				wantStatus = 1
+			}
+			if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != wantStatus || (wantStatus == 0 && err != nil) {
+				t.Fatalf("child returned wrong status: %v", err)
+			}
+			if strings.Contains(stdout.String()+stderr.String(), helperSecret) {
+				t.Fatal("helper secret leaked to command output")
+			}
+			if wantStatus == 0 {
+				if stderr.Len() != 0 {
+					t.Fatal("helper output reached stderr")
+				}
+			} else if decodeDocument(t, stderr.String())["code"] != "command_failed" {
+				t.Fatal("stderr is not the usual error object")
+			}
+			report := decodeDeps(t, stdout.String())
+			if failed {
+				if report.Complete || len(report.Unavailable) != 1 || report.Unavailable[0].Reason != "registry_credential_helper" {
+					t.Fatalf("missing helper failure: %+v", report.Unavailable)
+				}
+				detail := report.Unavailable[0].Detail
+				prefix := "list tags: docker-credential-noisy: "
+				wantTail := strings.Repeat("x", 2048-len("message\x1b\t")) + `message\u001b\u0009`
+				if detail != prefix+wantTail || strings.ContainsAny(detail, "\x1b\t") {
+					t.Fatal("helper detail is not the escaped 2 KiB tail")
+				}
+			} else if !report.Complete || report.Summary.Checked != 1 {
+				t.Fatal("helper success or not-found resolution failed")
+			}
+			if scenario == "success" && authenticated.Load() != 1 {
+				t.Fatal("helper credentials did not reach the registry")
+			}
+			if scenario == "not-found" && (anonymous.Load() != 1 || authenticated.Load() != 0) {
+				t.Fatal("not-found resolution was not anonymous")
+			}
+			if scenario == "partial-failure" && (anonymous.Load() != 1 || authenticated.Load() != 0 || report.Summary.Checked != 1) {
+				t.Fatal("unmapped registry did not remain anonymous")
+			}
+		})
 	}
 }

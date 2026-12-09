@@ -42,6 +42,21 @@ func reference(image string) Reference {
 	return Reference{Image: image, Raw: image, Resolved: true, Locations: []output.Location{{File: "Dockerfile", Line: 1}}}
 }
 
+func TestCredentialHelperUnavailable(t *testing.T) {
+	dir := t.TempDir()
+	for _, key := range []string{"HOME", "DOCKER_CONFIG", "REGISTRY_AUTH_FILE", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME"} {
+		t.Setenv(key, dir)
+	}
+	t.Setenv("DOCKER_AUTH_CONFIG", "")
+	detail := `docker-credential-example: unavailable\u001b`
+	failure := &registry.Error{Kind: registry.ErrCredentialHelper, Detail: detail}
+	client := &fakeRegistry{errors: map[string]error{"docker.io/library/app": fmt.Errorf("wrapped: %w", failure)}}
+	report := Check(t.Context(), []Reference{reference("app:1")}, client)
+	if report.Complete || len(report.Unavailable) != 1 || report.Unavailable[0].Reason != "registry_credential_helper" || report.Unavailable[0].Detail != "list tags: "+detail {
+		t.Fatalf("helper unavailable=%+v", report.Unavailable)
+	}
+}
+
 func TestFreshness(t *testing.T) {
 	for _, tc := range []struct {
 		name, current, candidate, latest string
