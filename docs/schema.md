@@ -87,7 +87,8 @@ The command implementations will add these opt-in gates:
 
 | Gate | Commands | Rejects with exit 1 when |
 | --- | --- | --- |
-| `--fail-on <severity>` | lint, audit | A finding has the named severity or a more severe one. |
+| `--fail-on <severity>` | audit | A finding has the named severity or a more severe one, or the report is incomplete. |
+| `--fail-on <severity>` | lint | A finding has the named severity or a more severe one, or an unavailable entry has a reason other than `finding_limit`. Skipped unresolved references do not reject the gate. |
 | `--fail-on-outdated <major\|minor\|patch>` | deps | An outdated tag meets the selected classification threshold (major; major or minor; any of the three, respectively). |
 
 Gates do not change report contents. They are named here for the shared policy

@@ -58,8 +58,9 @@ also exits 0; if every measurement fails, the full report is printed before exit
 1. Empty scans and scans containing only skipped references exit 0. The optional
 gate rejects major updates with `major`, major or minor updates with `minor`,
 and major, minor or patch updates with `patch`. Variant-only changes and digest
-drift do not trigger these gates. Rejection prints the unchanged report before
-exit 1 and a diagnostic on stderr. Invalid arguments, including any other gate
+drift do not trigger these gates. The gate considers only measured results;
+JSON reports expose completeness in `complete`. Rejection prints the unchanged
+report before exit 1 and a diagnostic on stderr. Invalid arguments, including any other gate
 value, exit 2 with no report.
 
 ## detect
@@ -169,7 +170,11 @@ measurements. Repository text is escaped for safe terminal output. With
 
 Findings exit 0 by default. `--fail-on critical|high|moderate|low|info` exits 1
 if a finding meets or exceeds that severity, after writing the full
-report. A suppressed finding does not meet the gate. Unknown severity values,
+report. It also rejects a report with any unavailable measurement other than
+`finding_limit`; findings at the threshold take precedence in the diagnostic.
+The listing limit does not fail the gate by itself because evaluation continues
+past that limit. Skipped unresolved references do not fail the gate, and a
+suppressed finding does not meet it. Unknown severity values,
 including `medium` and an empty value, are rejected with exit 2.
 
 A parse or read failure sets `complete: false` and creates an unavailable
@@ -218,7 +223,9 @@ All untrusted strings are escaped for safe terminal display.
 
 Findings exit 0 by default. `--fail-on critical|high|moderate|low|info` rejects
 findings at the selected severity or above with exit 1, after the full report
-is printed. Invalid or empty gate values exit 2. A partial scan with at least
+is printed. It also rejects any incomplete report, including skipped unresolved
+references; findings at the threshold take precedence in the diagnostic.
+Invalid or empty gate values exit 2. Without the gate, a partial scan with at least
 one measured image exits 0; if no image could be measured it exits 1. An empty
 repository needs no scanner and exits 0 with an empty, complete report.
 

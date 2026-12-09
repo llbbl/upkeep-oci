@@ -90,6 +90,9 @@ func auditCommand(out *output.Output) *cobra.Command {
 						return fmt.Errorf("audit rejected by --fail-on %s", threshold)
 					}
 				}
+				if !report.Complete {
+					return fmt.Errorf("audit report is incomplete; --fail-on %s could not be evaluated", threshold)
+				}
 			}
 			return nil
 		},
