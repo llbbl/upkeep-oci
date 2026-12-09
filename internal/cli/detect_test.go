@@ -189,7 +189,7 @@ func TestDetectFileJSONBoundary(t *testing.T) {
 }
 
 func TestUnknownFileFlagJSON(t *testing.T) {
-	for _, command := range []string{"version", "lint", "audit", ""} {
+	for _, command := range []string{"version", "audit", ""} {
 		t.Run(command, func(t *testing.T) {
 			args := []string{"--file", "--json"}
 			if command != "" {

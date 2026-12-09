@@ -17,6 +17,10 @@ Run `go run ./cmd/upkeep-oci deps [path] --json` to check freshness. Add
 `--fail-on-outdated major` to fail on major updates; `minor` and `patch` include
 smaller updates too.
 
+Run `go run ./cmd/upkeep-oci lint [path] --json` for offline pinning and
+Dockerfile checks; add `--fail-on high` to gate on high or critical findings.
+See the [rule reference](./docs/rules.md) for examples and suppressions.
+
 ## Planned scope
 
 - **Image freshness**: find image references whose tag has a newer release in

@@ -149,3 +149,35 @@ Other unavailable reasons are `file_missing`, `file_unreadable`, `outside_root`,
 `parse_failed`, `remote_build` and `compose_warning`. Missing or remote Compose
 includes create gaps; informational compatibility warnings do not make a
 measured report incomplete.
+
+## lint
+
+```sh
+upkeep-oci lint [path] [--file <name> ...] [--fail-on <severity>] [--json]
+```
+
+Checks image pinning and common Dockerfile problems using the ten
+[lint rules](./rules.md). It uses the same file discovery, explicit path rules,
+bounded source reader and offline interpolation as `detect`. It makes no
+network requests and starts no tools or other processes.
+
+Without `--json`, the command prints severity counts, then findings grouped by
+file in line order, followed by suppressed and skipped counts and unavailable
+measurements. Repository text is escaped for safe terminal output. With
+`--json`, it writes one [lint report](./schema.md#lint).
+
+Findings exit 0 by default. `--fail-on critical|high|moderate|low|info` exits 1
+if a finding meets or exceeds that severity, after writing the full
+report. A suppressed finding does not meet the gate. Unknown severity values,
+including `medium` and an empty value, are rejected with exit 2.
+
+A parse or read failure sets `complete: false` and creates an unavailable
+entry; other files are still checked. When files were found but none could be
+parsed, the command writes its report and exits 1. An empty scan exits 0.
+Unresolved image references count as `summary.skipped`, without a pinning
+finding. A file contributes at most 1,000 reported findings. Additional
+findings create one `finding_limit` unavailable entry for that source file
+and make the report incomplete. Evaluation continues for the severity gate
+and suppression count; severity totals count only the listed findings.
+Values quoted in finding messages are limited
+to 200 bytes, including an ellipsis when shortened.

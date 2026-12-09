@@ -71,7 +71,26 @@ func TestSchemaExamples(t *testing.T) {
 			checkSharedShapes(t, example[1])
 			if i >= 2 {
 				var summary SeveritySummary
-				strictDecode(t, fields["summary"], &summary)
+				if i == 2 {
+					var lintFields map[string]json.RawMessage
+					if err := json.Unmarshal(fields["summary"], &lintFields); err != nil {
+						t.Fatal(err)
+					}
+					for _, name := range []string{"critical", "high", "moderate", "low", "info", "total", "suppressed", "skipped"} {
+						if value, ok := lintFields[name]; !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+							t.Fatalf("missing required non-null lint summary field %s", name)
+						}
+					}
+					var lintSummary struct {
+						SeveritySummary
+						Suppressed int `json:"suppressed"`
+						Skipped    int `json:"skipped"`
+					}
+					strictDecode(t, fields["summary"], &lintSummary)
+					summary = lintSummary.SeveritySummary
+				} else {
+					strictDecode(t, fields["summary"], &summary)
+				}
 				var findings []json.RawMessage
 				if err := json.Unmarshal(fields["findings"], &findings); err != nil {
 					t.Fatal(err)

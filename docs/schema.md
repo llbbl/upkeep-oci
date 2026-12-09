@@ -178,11 +178,23 @@ and source gaps use the reason codes documented in [commands](./commands.md).
   "complete": true,
   "unavailable": [],
   "findings": [
-    {"rule": "OCI001", "severity": "high", "message": "Image uses latest", "file": "Dockerfile", "line": 1}
+    {"rule": "OCI001", "severity": "high", "message": "Image has no tag or uses latest: alpine", "file": "Dockerfile", "line": 1},
+    {"rule": "OCI003", "severity": "moderate", "message": "Final stage has no USER instruction", "file": "Dockerfile", "line": 1}
   ],
-  "summary": {"critical": 0, "high": 1, "moderate": 0, "low": 0, "info": 0, "total": 1}
+  "summary": {"critical": 0, "high": 1, "moderate": 1, "low": 0, "info": 0, "total": 2, "suppressed": 0, "skipped": 0}
 }
 ```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `findings` | array of objects | Sorted by file, line, rule ID and message. Empty is `[]`. |
+| `findings[].rule` | string | Stable rule ID from [rules](./rules.md). |
+| `findings[].severity` | string | Default severity of the rule. |
+| `findings[].message` | string | Fixed rule text with optional source values of at most 200 bytes each. |
+| `findings[].file`, `findings[].line` | string, integer | Original source location, relative to the working directory. |
+| `summary` | object | All five severity counts and their `total`, excluding suppressed findings. |
+| `summary.suppressed` | integer | Findings removed by an adjacent rule suppression comment. |
+| `summary.skipped` | integer | Unresolved image references skipped by pinning checks, counted once per source location and image. |
 
 ### audit
 

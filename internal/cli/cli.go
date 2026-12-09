@@ -104,8 +104,8 @@ func runWithServices(args []string, out *output.Output, detectTools func() tools
 	})
 	root.AddCommand(detectCommand(out, detectTools))
 	root.AddCommand(depsCommand(out, newRegistry))
+	root.AddCommand(lintCommand(out))
 	for _, command := range []struct{ name, short string }{
-		{"lint", "Check image pinning and Dockerfile rules"},
 		{"audit", "Audit referenced images for vulnerabilities"},
 	} {
 		root.AddCommand(&cobra.Command{
@@ -167,8 +167,7 @@ func jsonRequested(args []string, cmd *cobra.Command) bool {
 		if arg == "--" {
 			break
 		}
-		if arg == "--log-level" || (arg == "--file" && cmd.Flags().Lookup("file") != nil) ||
-			(arg == "--fail-on-outdated" && cmd.Flags().Lookup("fail-on-outdated") != nil) {
+		if arg == "--log-level" || ((arg == "--file" || arg == "--fail-on" || arg == "--fail-on-outdated") && cmd.Flags().Lookup(strings.TrimPrefix(arg, "--")) != nil) {
 			i++
 			continue
 		}

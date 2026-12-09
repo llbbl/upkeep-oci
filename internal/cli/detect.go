@@ -23,11 +23,7 @@ func detectCommand(out *output.Output, detectTools func() tools.Result) *cobra.C
 	cmd := &cobra.Command{
 		Use: "detect [path]", Short: "Find container files and image references", Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			root := "."
-			if len(args) > 0 {
-				root = args[0]
-			}
-			found, err := discover.Find(root, discover.Options{Files: files})
+			found, err := findContainerFiles(args, files)
 			if err != nil {
 				return err
 			}
