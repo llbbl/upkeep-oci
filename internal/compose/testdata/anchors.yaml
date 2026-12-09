@@ -1,0 +1,8 @@
+x-service: &base
+  image: postgres:${TAG:-17}
+services:
+  db:
+    <<: *base
+  cache:
+    <<: *base
+    image: redis:7

@@ -1,0 +1,5 @@
+services:
+  api:
+    build: .
+    deploy: !reset null
+    ports: !reset []

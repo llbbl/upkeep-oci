@@ -1,0 +1,7 @@
+services:
+  web:
+    image: nginx:1.27
+---
+services:
+  db:
+    image: postgres:17

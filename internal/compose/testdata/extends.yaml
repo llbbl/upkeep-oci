@@ -1,0 +1,14 @@
+services:
+  base:
+    image: postgres:${TAG:-17}
+    build: ./db
+  inherited:
+    extends: base
+  overridden:
+    extends:
+      service: base
+    image: postgres:16
+  external:
+    extends:
+      file: ./sibling/base.yaml
+      service: base

@@ -1,6 +1,6 @@
 # Development
 
-Install Go 1.25 or later, `just` and golangci-lint v2. The recipes and linter
+Install Go 1.26.11 or later (`mise.toml` pins the version used locally; CI takes it from `go.mod`), `just` and golangci-lint v2. The recipes and linter
 configuration were checked with just 1.46.0 and golangci-lint 2.14.0. Tests run
 offline without Docker or scanners.
 

@@ -1,0 +1,6 @@
+services:
+  base:
+    image: redis:${REDIS_TAG:-7}
+    build:
+      context: ./cache
+      dockerfile: Dockerfile.cache

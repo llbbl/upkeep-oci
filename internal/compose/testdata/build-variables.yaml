@@ -1,0 +1,6 @@
+services:
+  app:
+    image: app:${TAG:-1}
+    build:
+      context: ${CONTEXT:-./app}
+      dockerfile: ${DOCKERFILE:-Dockerfile.dev}

@@ -1,0 +1,7 @@
+# A warning must point at the missing entry, not this comment.
+
+include:
+  - ./does-not-exist.yaml
+services:
+  web:
+    image: nginx:1.27
