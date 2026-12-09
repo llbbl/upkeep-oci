@@ -104,7 +104,7 @@ func TestTrivyRepositoryExecutable(t *testing.T) {
 				t.Fatal("an executable from the repository or the working directory ran")
 			}
 			if mode == "trusted-first" {
-				if failure != nil || !s.Capability.Available || s.Capability.Version != "Trivy fixture version 1" {
+				if failure != nil || !s.Capability.Available || s.Capability.Version != "Version: 0.77.0" {
 					t.Fatalf("failure=%v capability=%+v", failure, s.Capability)
 				}
 				return

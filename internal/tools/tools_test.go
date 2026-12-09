@@ -62,3 +62,32 @@ func TestVersionOutputBound(t *testing.T) {
 		t.Fatalf("version bytes=%d present=%v", len(result.Grype.Version), result.Grype.Present)
 	}
 }
+
+func TestVersionFirstLine(t *testing.T) {
+	for _, test := range []struct{ name, line string }{
+		{"docker", "Docker version 29.10.1, build c48360f"},
+		{"trivy", "Version: 0.77.0"},
+		{"grype", "Application: grype"},
+	} {
+		for _, multiline := range []bool{false, true} {
+			suffix := "single"
+			if multiline {
+				suffix = "database"
+			}
+			t.Run(test.name+"/"+suffix, func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("PATH", dir)
+				script := "printf '  " + test.line + " \\r\\n'\n"
+				if multiline {
+					script += "printf 'Vulnerability DB:\\n  Version: 2\\n  UpdatedAt: today\\n'\n"
+				}
+				executable(t, dir, test.name, script)
+				result := Detect()
+				got := map[string]Tool{"docker": result.Docker, "trivy": result.Trivy, "grype": result.Grype}[test.name]
+				if got != (Tool{Present: true, Version: test.line}) {
+					t.Fatalf("tool=%+v want version=%q", got, test.line)
+				}
+			})
+		}
+	}
+}

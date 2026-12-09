@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/llbbl/upkeep-oci/internal/output"
 )
@@ -99,6 +100,7 @@ func (t *Trivy) stream(parent context.Context, timeout time.Duration, limit int,
 	err := cmd.Run()
 	// A scanner can exit while descendants still hold its pipes or keep running.
 	killGroup(cmd)
+	b.stderr = bytes.TrimRightFunc(b.stderr, unicode.IsSpace)
 	if err == nil && !b.exceeded && ctx.Err() == nil {
 		return b.stdout.Bytes(), output.Printable(redact(string(b.stderr), b.cut)), nil
 	}

@@ -62,7 +62,8 @@ func NewTrivy(ctx context.Context, opts Options) (*Trivy, *Failure) {
 	}
 	version, _, failure := t.run(ctx, tools.ProbeTimeout, 4096, "--version")
 	if failure == nil {
-		t.Capability.Version = strings.TrimSpace(string(version))
+		line, _, _ := strings.Cut(string(version), "\n")
+		t.Capability.Version = strings.TrimSpace(line)
 	}
 	help, _, failure := t.run(ctx, tools.ProbeTimeout, 64<<10, "image", "--help")
 	if failure != nil {
@@ -70,7 +71,9 @@ func NewTrivy(ctx context.Context, opts Options) (*Trivy, *Failure) {
 	}
 	words := strings.Fields(string(help))
 	for _, flag := range []string{"--format", "--scanners", "--image-src", "--config", "--ignorefile", "--quiet", "--timeout"} {
-		if !slices.Contains(words, flag) {
+		if !slices.ContainsFunc(words, func(word string) bool {
+			return word == flag || strings.HasPrefix(word, flag+"[") || strings.HasPrefix(word, flag+"=")
+		}) {
 			return t, &Failure{"scanner_unsupported", "Trivy image help does not advertise " + flag}
 		}
 	}
