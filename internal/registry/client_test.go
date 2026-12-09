@@ -94,6 +94,10 @@ func TestDigest(t *testing.T) {
 	for _, fallback := range []int{0, http.StatusMethodNotAllowed, http.StatusNotImplemented} {
 		t.Run(fmt.Sprint(fallback), func(t *testing.T) {
 			var heads, gets atomic.Int32
+			want := digestValue
+			if fallback != 0 {
+				want = manifestDigest
+			}
 			client, repo := fake(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/v2/app/manifests/one" || !strings.Contains(r.Header.Get("Accept"), "application/vnd.oci.image.manifest.v1+json") {
 					t.Errorf("unexpected manifest request")
@@ -107,7 +111,7 @@ func TestDigest(t *testing.T) {
 				} else {
 					gets.Add(1)
 				}
-				w.Header().Set("Docker-Content-Digest", digestValue)
+				w.Header().Set("Docker-Content-Digest", want)
 				if r.Method == http.MethodGet {
 					w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
 					_, _ = io.WriteString(w, manifestBody)
@@ -118,8 +122,49 @@ func TestDigest(t *testing.T) {
 			if fallback != 0 {
 				wantGets = 1
 			}
-			if err != nil || got != digestValue || heads.Load() != 1 || gets.Load() != wantGets {
+			if err != nil || got != want || heads.Load() != 1 || gets.Load() != wantGets {
 				t.Fatalf("digest=%s error=%v HEAD=%d GET=%d", got, err, heads.Load(), gets.Load())
+			}
+		})
+	}
+}
+
+var manifestDigest = func() string {
+	hash := sha256.Sum256([]byte(manifestBody))
+	return "sha256:" + hex.EncodeToString(hash[:])
+}()
+
+func TestDigestMismatch(t *testing.T) {
+	other := "sha256:" + strings.Repeat("b", 64)
+	for _, tc := range []struct {
+		name, identifier, header string
+		body                     bool
+		want                     string
+	}{
+		{name: "pinned and confirmed", identifier: "@" + digestValue, header: digestValue, want: digestValue},
+		{name: "pinned and contradicted", identifier: "@" + digestValue, header: other},
+		{name: "pinned and body differs", identifier: "@" + digestValue, body: true},
+		{name: "pinned and body matches", identifier: "@" + manifestDigest, body: true, want: manifestDigest},
+		{name: "header contradicts body", identifier: ":one", header: other, body: true},
+		{name: "header in another algorithm", identifier: ":one", header: "sha512:" + strings.Repeat("c", 128), body: true, want: "sha512:" + strings.Repeat("c", 128)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, repo := fake(t, func(w http.ResponseWriter, r *http.Request) {
+				if tc.body && r.Method == http.MethodHead {
+					w.WriteHeader(http.StatusMethodNotAllowed)
+					return
+				}
+				if tc.header != "" {
+					w.Header().Set("Docker-Content-Digest", tc.header)
+				}
+				if tc.body {
+					w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
+					_, _ = io.WriteString(w, manifestBody)
+				}
+			}, Options{})
+			got, err := client.Digest(t.Context(), repo+tc.identifier)
+			if tc.want == "" && !errors.Is(err, ErrInvalid) || tc.want != "" && (err != nil || got != tc.want) {
+				t.Fatalf("digest=%q error=%v", got, err)
 			}
 		})
 	}

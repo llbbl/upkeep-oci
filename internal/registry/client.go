@@ -357,17 +357,31 @@ func (c *Client) digest(ctx context.Context, ref name.Reference) (string, error)
 			return "", ErrInvalid
 		}
 	}
-	if digest := resp.Header.Get("Docker-Content-Digest"); digest != "" {
+	digest := resp.Header.Get("Docker-Content-Digest")
+	if digest == "" && body == nil {
+		return "", ErrInvalid
+	}
+	if digest != "" {
 		if _, err := name.NewDigest(ref.Context().Name() + "@" + digest); err != nil {
 			return "", ErrInvalid
 		}
-		return digest, nil
 	}
-	if resp.Request.Method == http.MethodHead {
+	if body != nil {
+		hash := sha256.Sum256(body)
+		computed := "sha256:" + hex.EncodeToString(hash[:])
+		// This client computes only SHA-256, so it trusts a header that names another algorithm.
+		if strings.HasPrefix(digest, "sha256:") && digest != computed {
+			return "", ErrInvalid
+		}
+		if digest == "" {
+			digest = computed
+		}
+	}
+	// A reference that already names a digest can only resolve to that digest.
+	if pinned, ok := ref.(name.Digest); ok && digest != pinned.DigestStr() {
 		return "", ErrInvalid
 	}
-	hash := sha256.Sum256(body)
-	return "sha256:" + hex.EncodeToString(hash[:]), nil
+	return digest, nil
 }
 
 func validManifest(body []byte, contentType string) bool {
