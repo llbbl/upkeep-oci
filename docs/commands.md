@@ -102,7 +102,7 @@ and any unavailable measurements. With `--json`, stdout contains exactly one
 [report](./schema.md#detect) and a newline. Diagnostics go to stderr.
 Missing optional tools do not make the report incomplete. A tool found on PATH
 that fails, times out or prints no version remains present with an unknown
-version.
+version. Otherwise, the version is the trimmed first line of the tool's output.
 
 An empty scan and a partial report exit 0. Parse failures and unreadable
 container files set `complete: false` and name each gap in `unavailable`, while
@@ -208,7 +208,8 @@ for your platform. Trivy needs network access to the registry and its advisory
 databases. No Docker daemon is needed. An executable's version alone is not
 enough: audit inspects `trivy image --help` for the required flags and JSON,
 vulnerability and remote-image support, then probes the exact flags with help.
-The report records whether detection was attempted, the version, availability and whether the argument separator
+The report records whether detection was attempted, the trimmed first line of
+the version output, availability and whether the argument separator
 `--` was accepted; scans use that separator when supported.
 No valid resolved images means the scanner is not probed; `scanner.probed` is
 false, so its availability and argument-separator fields are unmeasured.

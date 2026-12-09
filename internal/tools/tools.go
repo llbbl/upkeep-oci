@@ -51,7 +51,8 @@ func probe(name string, args []string, timeout time.Duration) Tool {
 	var stdout versionBuffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err == nil {
-		tool.Version = strings.TrimSpace(string(stdout.data))
+		line, _, _ := strings.Cut(string(stdout.data), "\n")
+		tool.Version = strings.TrimSpace(line)
 	}
 	return tool
 }

@@ -5,14 +5,20 @@ printf '%s\n' END >> "$base/calls"
 pwd > "$base/cwd"
 /usr/bin/env > "$base/environment"
 if [ "$1" = --version ]; then
-  printf '%s\n' 'Trivy fixture version 1'
+  printf '%s\n' 'Version: 0.77.0' 'Vulnerability DB:' '  Version: 2' '  UpdatedAt: 2026-12-09T00:00:00Z'
   exit 0
 fi
 if [ "$2" = --help ]; then
   if [ -f "$base/unsupported" ]; then
     printf '%s\n' 'image --format table'
   else
-    printf '%s\n' 'image --format json --scanners vuln --image-src remote --config string --ignorefile string --quiet --timeout duration'
+    printf '%s\n' '  -f, --format string (allowed values: json)' \
+      '      --scanners strings (allowed values: vuln)' \
+      '      --image-src strings (allowed values: remote)' \
+      '  -c, --config string' \
+      '      --ignorefile string' \
+      '  -q, --quiet[=true|false]' \
+      '      --timeout duration'
   fi
   exit 0
 fi

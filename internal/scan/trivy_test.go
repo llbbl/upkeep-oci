@@ -100,7 +100,7 @@ func TestTrivyCapability(t *testing.T) {
 					t.Fatalf("failure=%v capability=%+v", failure, s.Capability)
 				}
 			default:
-				if failure != nil || !s.Capability.Available || s.Capability.Version != "Trivy fixture version 1" || s.Capability.ArgumentSeparator != (mode == "supported") {
+				if failure != nil || !s.Capability.Available || s.Capability.Version != "Version: 0.77.0" || s.Capability.ArgumentSeparator != (mode == "supported") {
 					t.Fatalf("failure=%v capability=%+v", failure, s.Capability)
 				}
 				if _, failure := s.Scan(context.Background(), "empty:1"); failure != nil {
