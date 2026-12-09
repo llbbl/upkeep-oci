@@ -30,10 +30,13 @@ type Options struct {
 }
 
 type Client struct {
-	options Options
-	slots   chan struct{}
-	mu      sync.Mutex
-	cache   map[string]*entry
+	options        Options
+	slots          chan struct{}
+	mu             sync.Mutex
+	cache          map[string]*entry
+	listingLimit   int
+	cacheLimit     int
+	cachedTagBytes int
 }
 
 type entry struct {
@@ -62,7 +65,7 @@ func New(options Options) *Client {
 	if options.MaxPages <= 0 {
 		options.MaxPages = 100
 	}
-	return &Client{options: options, slots: make(chan struct{}, options.Concurrency), cache: make(map[string]*entry)}
+	return &Client{options: options, slots: make(chan struct{}, options.Concurrency), cache: make(map[string]*entry), listingLimit: maxListingSize, cacheLimit: maxCacheSize}
 }
 
 // A client holds the keychain, which may carry credentials by value, so it never formats its fields.
@@ -118,6 +121,17 @@ func (c *Client) cached(ctx context.Context, key string, run func(context.Contex
 			value, err := run(work)
 			c.mu.Lock()
 			e.value, e.err = value, safeError(err)
+			if c.cache[key] == e && err == nil && strings.HasPrefix(key, "tags:") {
+				size := 0
+				for _, tag := range value {
+					size += len(tag)
+				}
+				if size > c.cacheLimit-c.cachedTagBytes {
+					delete(c.cache, key)
+				} else {
+					c.cachedTagBytes += size
+				}
+			}
 			close(e.done)
 			c.mu.Unlock()
 			cancel()
@@ -219,6 +233,7 @@ func (c *Client) list(ctx context.Context, repo name.Repository) ([]string, erro
 	u.RawQuery = "n=1000"
 	path := u.Path
 	tags := []string{}
+	total := 0
 	for page := 0; page < c.options.MaxPages; page++ {
 		resp, err := request(ctx, client, http.MethodGet, u)
 		if err != nil {
@@ -228,10 +243,14 @@ func (c *Client) list(ctx context.Context, repo name.Repository) ([]string, erro
 			_ = resp.Body.Close()
 			return nil, statusError(resp.StatusCode, resp.Header.Get("Retry-After"))
 		}
-		body, readErr := readDocument(resp.Body)
+		body, readErr := readDocument(io.LimitReader(resp.Body, int64(c.listingLimit-total)+1))
 		_ = resp.Body.Close()
 		if readErr != nil {
 			return nil, readErr
+		}
+		total += len(body)
+		if total > c.listingLimit {
+			return nil, ErrPageLimit
 		}
 		var result struct {
 			Tags json.RawMessage `json:"tags"`
@@ -446,7 +465,11 @@ func validDescriptor(raw json.RawMessage) bool {
 	return err == nil
 }
 
-const maxDocumentSize = 8 << 20
+const (
+	maxDocumentSize = 8 << 20
+	maxListingSize  = 32 << 20
+	maxCacheSize    = 64 << 20
+)
 
 func readDocument(body io.Reader) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(body, maxDocumentSize+1))
