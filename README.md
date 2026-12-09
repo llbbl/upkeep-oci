@@ -7,7 +7,10 @@ Compose files. It is the container sibling of
 
 ## Status
 
-Pre-implementation. The scope is being specified; there is no code to run yet.
+In development. `detect` inventories container files, image references and tools.
+
+Run `go run ./cmd/upkeep-oci detect [path] --json`; repeat `--file <name>` to scan
+specific files. See [commands](./docs/commands.md) and the [JSON contract](./docs/schema.md).
 
 ## Planned scope
 

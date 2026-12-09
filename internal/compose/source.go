@@ -25,9 +25,17 @@ func (s *sourceSet) prepare(path, base string) (string, error) {
 	if prepared, ok := s.files[key]; ok {
 		return prepared, nil
 	}
-	content, err := os.ReadFile(path)
+	content, err := s.readFile(path)
 	if err != nil {
 		return "", err
+	}
+	return s.prepareContent(path, base, content)
+}
+
+func (s *sourceSet) prepareContent(path, base string, content []byte) (string, error) {
+	key := sourceKey{path, base}
+	if prepared, ok := s.files[key]; ok {
+		return prepared, nil
 	}
 	prepared := filepath.Join(s.dir, fmt.Sprintf("%d.yaml", len(s.files)))
 	s.files[key], s.origins[prepared] = prepared, path
@@ -189,7 +197,7 @@ func (s *sourceSet) prepareIncludes(path, base string, doc *yaml.Node, model map
 				continue
 			}
 			target := localPath(base, ref)
-			_, err := os.Stat(target)
+			content, err := s.readFile(target)
 			if errors.Is(err, os.ErrNotExist) {
 				s.warnings = append(s.warnings, Warning{Message: "included file is missing: " + target, Location: location(path, node)})
 				continue
@@ -197,7 +205,7 @@ func (s *sourceSet) prepareIncludes(path, base string, doc *yaml.Node, model map
 			if err != nil {
 				return err
 			}
-			copyPath, err := s.prepare(target, groupBase)
+			copyPath, err := s.prepareContent(target, groupBase, content)
 			if err != nil {
 				return err
 			}

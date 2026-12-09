@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
 
+	"github.com/llbbl/upkeep-oci/internal/discover"
 	"github.com/llbbl/upkeep-oci/internal/output"
+	"github.com/llbbl/upkeep-oci/internal/tools"
 	"github.com/spf13/cobra"
 )
 
@@ -17,6 +20,10 @@ var (
 )
 
 func Run(args []string, out *output.Output) int {
+	return runWithTools(args, out, tools.Detect)
+}
+
+func runWithTools(args []string, out *output.Output, detectTools func() tools.Result) int {
 	var verbose bool
 	var logLevel string
 	var executed bool
@@ -89,8 +96,8 @@ func Run(args []string, out *output.Output) int {
 			return out.Version(Version, Commit, Date)
 		},
 	})
+	root.AddCommand(detectCommand(out, detectTools))
 	for _, command := range []struct{ name, short string }{
-		{"detect", "Find container files and image references"},
 		{"deps", "Check image freshness"},
 		{"lint", "Check image pinning and Dockerfile rules"},
 		{"audit", "Audit referenced images for vulnerabilities"},
@@ -105,12 +112,16 @@ func Run(args []string, out *output.Output) int {
 	root.InitDefaultHelpCmd()
 	// Reject unsupported commands before Cobra installs hidden completion handlers.
 	if cmd, _, err := root.Find(args); err != nil {
-		out.JSON = jsonRequested(args)
+		out.JSON = jsonRequested(args, cmd)
 		return out.Finish(err, true, cmd.UsageString())
 	}
 	root.SetArgs(append([]string{}, args...))
 	cmd, err := root.ExecuteC()
 	invalid := !executed
+	var argumentError *discover.ArgumentError
+	if errors.As(err, &argumentError) {
+		invalid = true
+	}
 	if argErr != nil {
 		err, invalid = argErr, true
 	} else if helpErr != nil {
@@ -122,7 +133,7 @@ func Run(args []string, out *output.Output) int {
 	}
 	if err != nil && !executed {
 		// Parsing can stop before a trailing --json; diagnostics must still honor it.
-		out.JSON = jsonRequested(args)
+		out.JSON = jsonRequested(args, cmd)
 	}
 	// Failed JSON commands must leave stderr as a single error object.
 	if err == nil && logger != nil {
@@ -143,14 +154,14 @@ func positionals(root, cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func jsonRequested(args []string) bool {
+func jsonRequested(args []string, cmd *cobra.Command) bool {
 	enabled := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
 			break
 		}
-		if arg == "--log-level" {
+		if arg == "--log-level" || (arg == "--file" && cmd.Flags().Lookup("file") != nil) {
 			i++
 			continue
 		}

@@ -109,13 +109,29 @@ fields when it is added.
   "schema_version": 1,
   "complete": true,
   "unavailable": [],
-  "files": ["Dockerfile"],
+  "files": [{"path": "Dockerfile", "kind": "dockerfile"}],
   "images": [
-    {"image": "node:22-alpine", "locations": [{"file": "Dockerfile", "line": 1}]}
+    {"image": "node:22-alpine", "raw": "node:22-alpine", "resolved": true, "unresolved_variables": [], "locations": [{"file": "Dockerfile", "line": 1}]}
   ],
-  "tools": {"docker": false, "trivy": false, "grype": false}
+  "tools": {"docker": {"present": false, "version": ""}, "trivy": {"present": false, "version": ""}, "grype": {"present": false, "version": ""}}
 }
 ```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `files` | array of objects | Sorted by `path`, relative to the scan root with forward slashes; `kind` is `dockerfile` or `compose`. Empty is `[]`. Includes unavailable container files. |
+| `images` | array of objects | Sorted references, grouped by image and resolution metadata. Empty is `[]`. |
+| `images[].image` | string | Resolved image value, or the parser's partially resolved value when variables are missing. |
+| `images[].raw` | string | Original reference before interpolation. |
+| `images[].resolved` | boolean | Whether the reference resolved completely. |
+| `images[].unresolved_variables` | array of strings | Missing variable names, sorted and unique. Empty is `[]`. |
+| `images[].locations` | array of locations | Real source locations relative to the working directory, sorted by file and line; duplicate locations appear once. |
+| `tools` | object | One entry each for `docker`, `trivy` and `grype`. |
+| `tools.*.present` | boolean | Whether the executable was found on PATH, even if its version probe failed. |
+| `tools.*.version` | string | Trimmed version output, or `""` when absent or unknown. |
+
+For `detect`, missing optional tools do not create unavailable entries. File
+and source gaps use the reason codes documented in [commands](./commands.md).
 
 ### deps
 

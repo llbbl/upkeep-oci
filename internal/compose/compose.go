@@ -16,6 +16,8 @@ import (
 type Options struct {
 	// Variables are the only interpolation inputs; neither process variables nor .env files are read.
 	Variables map[string]string
+	// ReadFile, when set, reads every original Compose source, including include and extends targets.
+	ReadFile func(path string) ([]byte, error)
 }
 
 type File struct {
@@ -52,6 +54,7 @@ type sourceKey struct {
 }
 
 type sourceSet struct {
+	readFile   func(string) ([]byte, error)
 	dir        string
 	variables  map[string]string
 	files      map[sourceKey]string
@@ -74,7 +77,11 @@ func load(path string, opts Options) (*File, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	s := sourceSet{dir: dir, variables: opts.Variables, files: map[sourceKey]string{}, origins: map[string]string{}, references: map[string]*Reference{}}
+	readFile := opts.ReadFile
+	if readFile == nil {
+		readFile = os.ReadFile
+	}
+	s := sourceSet{readFile: readFile, dir: dir, variables: opts.Variables, files: map[sourceKey]string{}, origins: map[string]string{}, references: map[string]*Reference{}}
 	if err := os.WriteFile(filepath.Join(dir, "empty.env"), nil, 0600); err != nil {
 		return nil, err
 	}

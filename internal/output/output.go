@@ -85,7 +85,8 @@ func (o *Output) Finish(err error, invalid bool, usage string) int {
 		}
 		_ = json.NewEncoder(o.stderr).Encode(diagnostic)
 	} else {
-		_, _ = fmt.Fprintln(o.stderr, strings.ReplaceAll(diagnostic.Message, "\n", " "))
+		// A message can quote a file name from the scanned repository.
+		_, _ = fmt.Fprintln(o.stderr, Printable(strings.ReplaceAll(diagnostic.Message, "\n", " ")))
 		if invalid {
 			_, _ = io.WriteString(o.stderr, usage)
 		}

@@ -1,0 +1,11 @@
+services:
+  web:
+    image: nginx:${TAG:-1.27}
+  database:
+    image: postgres:${POSTGRES_VERSION}
+  app:
+    build:
+      context: ./app
+      dockerfile: release.recipe
+  duplicate:
+    image: alpine:3.21
