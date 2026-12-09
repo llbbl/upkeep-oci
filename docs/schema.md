@@ -1,0 +1,176 @@
+# JSON output contract
+
+With `--json`, a report is exactly one JSON object on stdout, followed by a
+newline. Logs, warnings and diagnostics go to stderr. Consumers should accept
+additional fields and check `schema_version` before interpreting a report.
+
+## Shared report fields
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | Contract version, currently `1`. |
+| `complete` | boolean | Every measurement required by this command was completed. Always present, including when false. |
+| `unavailable` | array of objects | Measurements that could not be made. Empty is `[]`, never `null`. |
+
+Each unavailable entry has three required string fields: `what` identifies the
+measurement or image, `reason` is a machine-readable reason code, and `detail`
+explains the gap for a person. Command implementations define their reason codes;
+the examples below illustrate `registry_failed` and `scanner_missing`.
+Unavailable measurements must not be represented as successful empty results.
+A partial run sets `complete: false` and explains each gap in `unavailable`;
+a complete run has an empty list. A missing optional tool is only a gap when the
+command needs it for a measurement, not simply because it is absent from PATH.
+
+In Go, embed `output.ReportHeader` by value and construct it with
+`output.NewReportHeader(complete, unavailable...)`. The `UnavailableList` field
+encodes even a nil slice as `[]`; the header deliberately has no JSON marshaler,
+so embedding it preserves command-specific fields. `Output.WriteReport` requires
+JSON mode and an object with the required version-1 header fields under their exact lower-case names. Missing,
+null, repeated or incorrectly typed header fields, and unavailable entries with a repeated key or without a non-empty `what`, `reason` and `detail`, are rejected before writing. Commands provide their own human
+output and return any write error through the existing error/exit handling.
+
+The version increases when a field is removed or renamed, a field's type changes,
+or a condition changes its exit code. Adding a field does not increase the
+version. Changes to exit behavior without a report still require a version bump
+and release documentation, even though no version can be emitted on that path.
+
+## Locations and severity
+
+A location has `file` (string) and `line` (integer). Paths are relative to the
+working directory and use forward slashes; lines start at 1. Commands may embed
+these fields in a finding or put location objects in a `locations` array when an
+image is referenced more than once. Producers must supply real source locations.
+
+Lint and audit share this severity order, from most to least severe:
+`critical`, `high`, `moderate`, `low`, `info`. Values are lower-case strings;
+`medium` and unknown values are rejected. In Go, `ParseSeverity` validates a
+string, and `Severity.Rank()` assigns 5 to critical through 1 to info (0 for an
+invalid value). JSON encoding and decoding reject invalid severities too.
+
+A severity `summary` always includes integer counts `critical`, `high`,
+`moderate`, `low`, `info`, and `total`, including zero counts. `total` equals the
+sum of those severity counts and the number of reported findings. A vulnerability
+affecting two packages is two findings. Commands may add other summary fields,
+such as the number of suppressed lint findings. The deps summary instead counts
+update classifications; it is not a severity summary.
+
+## Exit status and errors
+
+| Status | Meaning |
+| --- | --- |
+| `0` | The command ran and produced its report. Findings alone do not fail it. |
+| `1` | The run failed, measured nothing it can stand behind, or an opt-in gate rejected the result. |
+| `2` | Arguments were rejected. |
+
+Outdated images, lint findings and vulnerabilities exit 0 by default. A partial
+report with useful measurements can exit 0. When nothing could be measured, such
+as an audit without a scanner or deps with every registry check failing, exit 1.
+A successful discovery that finds no container files exits 0 with empty lists.
+
+Whenever a report exists, write it in full to stdout before a nonzero exit and
+send the reason to stderr. A failure before a report exists leaves stdout empty.
+Under `--json`, the error diagnostic is an object with exactly two string fields,
+`code` and `message`, for example `{"code":"command_failed","message":"could not write report"}`.
+It is separate from the report and carries no `schema_version`. Codes currently
+in use are:
+
+| Code | Meaning |
+| --- | --- |
+| `command_failed` | An execution or output failure without a more specific code. |
+| `invalid_arguments` | Rejected arguments; `message` includes usage. |
+| `not_implemented` | A command stub has no implementation yet. |
+
+Help and version output are also not reports and carry no `schema_version`.
+Their existing JSON shapes are `{"help":"..."}` and `{"version":"dev"}`;
+version may also carry `commit` and `date`. The four command stubs still emit
+`not_implemented` on stderr, exit 1, and leave stdout empty.
+
+The command implementations will add these opt-in gates:
+
+| Gate | Commands | Rejects with exit 1 when |
+| --- | --- | --- |
+| `--fail-on <severity>` | lint, audit | A finding has the named severity or a more severe one. |
+| `--fail-on-outdated <major\|minor\|patch>` | deps | An outdated tag meets the selected classification threshold (major; major or minor; any of the three, respectively). |
+
+Gates do not change report contents. They are named here for the shared policy
+and are implemented by their owning commands later; they are not available on
+the stubs. Invalid gate arguments will exit 2.
+
+## Worked examples
+
+These four examples illustrate the shared shapes, rather than freezing the
+command-specific fields. Each command's implementation owns and documents those
+fields when it is added.
+
+### detect
+
+```json
+{
+  "schema_version": 1,
+  "complete": true,
+  "unavailable": [],
+  "files": ["Dockerfile"],
+  "images": [
+    {"image": "node:22-alpine", "locations": [{"file": "Dockerfile", "line": 1}]}
+  ],
+  "tools": {"docker": false, "trivy": false, "grype": false}
+}
+```
+
+### deps
+
+```json
+{
+  "schema_version": 1,
+  "complete": false,
+  "unavailable": [
+    {"what": "registry.example/app:1.0.0", "reason": "registry_failed", "detail": "Registry request timed out"}
+  ],
+  "images": [
+    {"image": "node", "current": "22.1.0-alpine", "latest": "22.2.0-alpine", "update_type": "minor", "locations": [{"file": "Dockerfile", "line": 1}]}
+  ],
+  "summary": {"total": 2, "checked": 1, "outdated": 1, "major": 0, "minor": 1, "patch": 0}
+}
+```
+
+### lint
+
+```json
+{
+  "schema_version": 1,
+  "complete": true,
+  "unavailable": [],
+  "findings": [
+    {"rule": "OCI001", "severity": "high", "message": "Image uses latest", "file": "Dockerfile", "line": 1}
+  ],
+  "summary": {"critical": 0, "high": 1, "moderate": 0, "low": 0, "info": 0, "total": 1}
+}
+```
+
+### audit
+
+```json
+{
+  "schema_version": 1,
+  "complete": false,
+  "unavailable": [
+    {"what": "vulnerability_scan", "reason": "scanner_missing", "detail": "Trivy is not installed"}
+  ],
+  "findings": [],
+  "summary": {"critical": 0, "high": 0, "moderate": 0, "low": 0, "info": 0, "total": 0}
+}
+```
+
+This audit example exits 1: its zero counts describe the findings it could report,
+while `complete` and `unavailable` make clear that no scan established safety.
+
+## Golden output tests
+
+Command tests can call `golden.Compare(t, "testdata/report.golden", got)` to
+compare exact bytes. A mismatch reports the first differing line with `-want`
+and `+got` text, quoted to expose whitespace and missing trailing newlines.
+Files are only rewritten with the test binary's `-update` flag or
+`UPDATE_GOLDEN=1`. Run `go test ./internal/<command-package> -update` for a package
+that imports the helper, or `UPDATE_GOLDEN=1 go test -count=1 ./...` across packages.
+Create the `testdata` directory first, review generated changes, and keep update
+mode off in CI. Missing files fail outside update mode.
