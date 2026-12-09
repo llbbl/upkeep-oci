@@ -13,19 +13,21 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("registry resource not found")
-	ErrUnauthorized = errors.New("registry authorization failed")
-	ErrRateLimited  = errors.New("registry rate limited")
-	ErrTimeout      = errors.New("registry request timed out")
-	ErrNetwork      = errors.New("registry network failure")
-	ErrInvalid      = errors.New("invalid registry input or response")
-	ErrPageLimit    = errors.New("registry tag page limit reached")
+	ErrNotFound         = errors.New("registry resource not found")
+	ErrUnauthorized     = errors.New("registry authorization failed")
+	ErrRateLimited      = errors.New("registry rate limited")
+	ErrTimeout          = errors.New("registry request timed out")
+	ErrNetwork          = errors.New("registry network failure")
+	ErrInvalid          = errors.New("invalid registry input or response")
+	ErrPageLimit        = errors.New("registry tag page limit reached")
+	ErrCredentialHelper = errors.New("registry credential helper failed")
 )
 
 type Error struct {
 	Kind       error
 	StatusCode int
 	RetryAfter time.Duration
+	Detail     string
 }
 
 func (e *Error) Error() string {

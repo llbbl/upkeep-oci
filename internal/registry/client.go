@@ -50,7 +50,7 @@ type entry struct {
 // Nonpositive limits select defaults: four requests, fifteen seconds, and one hundred pages.
 func New(options Options) *Client {
 	if options.Keychain == nil {
-		options.Keychain = authn.DefaultKeychain
+		options.Keychain = keychain{}
 	}
 	if options.Transport == nil {
 		// Avoid proxy environment variables sending credentials through another host.
@@ -190,7 +190,9 @@ func (c *Client) session(ctx context.Context, repo name.Repository) (*http.Clien
 	} else {
 		u.Scheme = "https"
 	}
-	auth, err := authn.Resolve(ctx, c.options.Keychain, repo)
+	authCtx, cancelAuth := context.WithTimeout(ctx, c.options.Timeout)
+	defer cancelAuth()
+	auth, err := authn.Resolve(authCtx, c.options.Keychain, repo)
 	if err != nil {
 		return nil, nil, safeError(err)
 	}

@@ -41,8 +41,9 @@ distinct versioned references are queried, in sorted canonical name order;
 remaining references are unavailable with reason `image_limit`. Invalid tags
 returned by registries are ignored. Human output escapes control characters
 throughout, including in image names, tags and failure messages.
-Docker credential helpers write their own messages directly to stderr, so with
-`--json` stderr can contain that text before the error object.
+Credential helper failures appear as `registry_credential_helper` in the image's
+unavailable entry, naming the helper and including a control-escaped tail of its
+stderr (at most 2 KiB before escaping).
 
 Without `--json`, output shows counts, updates grouped by classification, digest
 drift, skipped images and unavailable measurements. With `--json`, stdout contains
