@@ -1,0 +1,2 @@
+ARG VERSION
+FROM alpine:${VERSION:-3.23}

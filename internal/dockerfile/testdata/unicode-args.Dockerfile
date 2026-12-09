@@ -1,0 +1,3 @@
+ARG VERSIÓN=3.23
+FROM alpine:$VERSIÓN
+FROM alpine:${MAÑANA}
