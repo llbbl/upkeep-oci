@@ -1,23 +1,46 @@
 # Development
 
-Install Go 1.25 or later. The checks also use `golangci-lint` with its default
-configuration. Tests run offline without Docker or scanners.
+Install Go 1.25 or later, `just` and golangci-lint v2. The recipes and linter
+configuration were checked with just 1.46.0 and golangci-lint 2.14.0. Tests run
+offline without Docker or scanners.
+
+Run recipes from the repository root. `just` and `just help` list them.
+
+| Recipe | Purpose |
+| --- | --- |
+| `just build` | Build `./bin/upkeep-oci` for the host with build metadata. |
+| `just run [args...]` | Run the CLI with the supplied arguments. |
+| `just test` | Run all tests without cached results. |
+| `just test-verbose` | Run all tests with verbose output. |
+| `just vet` | Run Go's static checks. |
+| `just lint` | Run the standard linters plus misspell and unconvert. |
+| `just format` | Format all Go files. |
+| `just format-check` | Report unformatted files and fail if any are found. |
+| `just tidy-check` | Report needed module changes without modifying files. |
+| `just check` | Run formatting, vet, lint, module and test checks in order. |
+| `just coverage` | Write the ignored `coverage.out` profile and print the total. |
+| `just install-local` | Build and install to `UPKEEP_OCI_INSTALL_DIR` or `~/.local/bin`. |
+
+Run `just check` before opening a pull request:
 
 ```sh
-go build ./...
-go run ./cmd/upkeep-oci version
-go run ./cmd/upkeep-oci version --json
-go test ./...
-go vet ./...
-golangci-lint run
+just check
+just run version --json
 ```
 
-Build metadata defaults to `dev` with no commit or date. Supply it at build time:
+`just build` and `just install-local` stamp the version from
+`git describe --tags --always --dirty`, the full commit hash and the UTC build
+date. Set `VERSION` to override the version stamp:
 
 ```sh
-go build -o ./bin/upkeep-oci -ldflags "-X github.com/llbbl/upkeep-oci/internal/cli.Version=1.0.0 -X github.com/llbbl/upkeep-oci/internal/cli.Commit=abc123 -X github.com/llbbl/upkeep-oci/internal/cli.Date=2026-12-08" ./cmd/upkeep-oci
+VERSION=1.0.0 just build
+./bin/upkeep-oci version --json
 ```
 
+Both recipes target the Go toolchain's host OS and architecture, even when
+`GOOS` or `GOARCH` is set.
+
+`just run` uses development metadata (`dev`, no commit or date).
 `cmd/upkeep-oci` is the entry point; `internal/cli` defines commands and flags.
 `internal/output` owns stream routing, logging, JSON and exit status decisions.
 Command tests inject buffers and execute the command tree in-process.
