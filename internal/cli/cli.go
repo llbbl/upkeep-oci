@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/llbbl/upkeep-oci/internal/deps"
 	"github.com/llbbl/upkeep-oci/internal/discover"
 	"github.com/llbbl/upkeep-oci/internal/output"
+	"github.com/llbbl/upkeep-oci/internal/registry"
 	"github.com/llbbl/upkeep-oci/internal/tools"
 	"github.com/spf13/cobra"
 )
@@ -24,6 +26,10 @@ func Run(args []string, out *output.Output) int {
 }
 
 func runWithTools(args []string, out *output.Output, detectTools func() tools.Result) int {
+	return runWithServices(args, out, detectTools, func() deps.Registry { return registry.New(registry.Options{}) })
+}
+
+func runWithServices(args []string, out *output.Output, detectTools func() tools.Result, newRegistry func() deps.Registry) int {
 	var verbose bool
 	var logLevel string
 	var executed bool
@@ -97,8 +103,8 @@ func runWithTools(args []string, out *output.Output, detectTools func() tools.Re
 		},
 	})
 	root.AddCommand(detectCommand(out, detectTools))
+	root.AddCommand(depsCommand(out, newRegistry))
 	for _, command := range []struct{ name, short string }{
-		{"deps", "Check image freshness"},
 		{"lint", "Check image pinning and Dockerfile rules"},
 		{"audit", "Audit referenced images for vulnerabilities"},
 	} {
@@ -161,7 +167,8 @@ func jsonRequested(args []string, cmd *cobra.Command) bool {
 		if arg == "--" {
 			break
 		}
-		if arg == "--log-level" || (arg == "--file" && cmd.Flags().Lookup("file") != nil) {
+		if arg == "--log-level" || (arg == "--file" && cmd.Flags().Lookup("file") != nil) ||
+			(arg == "--fail-on-outdated" && cmd.Flags().Lookup("fail-on-outdated") != nil) {
 			i++
 			continue
 		}

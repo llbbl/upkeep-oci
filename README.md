@@ -7,10 +7,15 @@ Compose files. It is the container sibling of
 
 ## Status
 
-In development. `detect` inventories container files, image references and tools.
+In development. `detect` inventories container files, image references and tools;
+`deps` reports outdated image tags and digest drift.
 
 Run `go run ./cmd/upkeep-oci detect [path] --json`; repeat `--file <name>` to scan
 specific files. See [commands](./docs/commands.md) and the [JSON contract](./docs/schema.md).
+
+Run `go run ./cmd/upkeep-oci deps [path] --json` to check freshness. Add
+`--fail-on-outdated major` to fail on major updates; `minor` and `patch` include
+smaller updates too.
 
 ## Planned scope
 

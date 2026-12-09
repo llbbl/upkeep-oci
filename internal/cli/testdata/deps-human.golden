@@ -1,0 +1,18 @@
+8 images, 5 checked, 4 outdated (major: 1, minor: 1, patch: 1, variant: 1)
+major updates:
+  registry.test/postgres: 1.0 -> 2.0
+    Read the release notes and take a backup before upgrading.
+minor updates:
+  registry.test/minor: 1.0 -> 1.1
+patch updates:
+  registry.test/patch: 1.0.0 -> 1.0.1
+variant updates:
+  registry.test/variant: 1-alpine3.20 -> 1-alpine3.21
+    variant version: 3.20 -> 3.21
+Digest drift:
+  registry.test/postgres:1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+Unversioned:
+  registry.test/stable:latest (tag has no comparable version)
+  registry.test/untagged (reference has no tag)
+Unresolved:
+  ${HOST}/app:${VERSION} (unresolved variables: VERSION)

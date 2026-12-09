@@ -1,5 +1,66 @@
 # Commands
 
+## deps
+
+```sh
+upkeep-oci deps [path] [--file <name> ...] [--fail-on-outdated <major|minor|patch>] [--json]
+```
+
+Checks image tags against their registries and reports the newest comparable
+version using the [tag rules](./tags.md). It uses the same file discovery,
+interpolation, source locations and path rules as `detect` below, including its
+protections for untrusted repositories. It never rewrites container files.
+
+Each distinct resolved reference is checked once with all its source locations;
+equivalent short and fully qualified image names share one entry. Versioned tags
+are compared within their precision, prefix and variant family. Up-to-date images
+keep their current tag as `latest` and an empty `update_type`. A pinned reference
+with a versioned tag also checks whether that tag now points at a different
+digest. Digest drift is reported separately and does not count as an outdated tag.
+Tag and digest checks retain any successful measurements if the other fails.
+Digests using different algorithms cannot establish drift; that comparison is
+unavailable with reason `digest_algorithm_mismatch`.
+
+Unversioned tags, references without a tag (including digest-only references),
+and unresolved variables are listed separately with a reason and are never
+queried. They do not make the report incomplete. Malformed resolved references
+are unavailable with reason `invalid_reference`.
+An image expression that expands to an empty name retains its original expression
+in the unresolved section with an explanation of the empty expansion.
+
+Major updates of these repositories carry a reminder to read the release notes
+and take a backup: `postgres`, `mysql`, `mariadb`, `mongo`, `redis`, `valkey`,
+`rabbitmq`, `kafka`, `elasticsearch`, `opensearch`, `clickhouse`, `cassandra`,
+`qdrant`, `weaviate`, `milvus`, `etcd`, `minio`. Matching uses the last repository
+component, regardless of registry or namespace.
+
+The registry client uses Docker credentials and its own concurrency and request
+limits. The command does not enable insecure registry access, and compares at
+most eight images at a time. At most 500
+distinct versioned references are queried, in sorted canonical name order;
+remaining references are unavailable with reason `image_limit`. Invalid tags
+returned by registries are ignored. Human output escapes control characters
+throughout, including in image names, tags and failure messages.
+Docker credential helpers write their own messages directly to stderr, so with
+`--json` stderr can contain that text before the error object.
+
+Without `--json`, output shows counts, updates grouped by classification, digest
+drift, skipped images and unavailable measurements. With `--json`, stdout contains
+exactly one [report](./schema.md#deps) followed by a newline. Registry failures
+set `complete: false` and use `registry_not_found`, `registry_unauthorized`,
+`registry_rate_limited`, `registry_timeout`, `registry_network`, `registry_invalid`,
+`registry_page_limit` or `registry_canceled`; an unclassified failure uses
+`registry_failed`. File gaps use the same reasons as `detect`.
+
+Outdated images exit 0 by default. A partial run with at least one image measured
+also exits 0; if every measurement fails, the full report is printed before exit
+1. Empty scans and scans containing only skipped references exit 0. The optional
+gate rejects major updates with `major`, major or minor updates with `minor`,
+and major, minor or patch updates with `patch`. Variant-only changes and digest
+drift do not trigger these gates. Rejection prints the unchanged report before
+exit 1 and a diagnostic on stderr. Invalid arguments, including any other gate
+value, exit 2 with no report.
+
 ## detect
 
 ```sh
