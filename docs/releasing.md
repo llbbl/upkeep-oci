@@ -56,6 +56,11 @@ names follow `upkeep-oci_<version>_<os>_<arch>.tar.gz`, without a leading `v` in
 the version. The binary's `version --json` command reports the version, full commit
 and commit date. A snapshot publishes nothing.
 
+`scripts/install.sh` depends on these archive names and `checksums.txt`: it
+selects exactly one version for the host platform, verifies the downloaded
+archive's SHA-256, and installs only `upkeep-oci`. Keep the installer and its
+fixture tests aligned with any change to the release asset names or checksums.
+
 ## Bootstrap the first release
 
 The owner decides when to publish the first release. Once the intended commit
