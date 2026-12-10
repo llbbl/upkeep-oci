@@ -57,13 +57,19 @@ case "$image" in
     while [ "$i" -lt 3000 ]; do printf u >&2; i=$((i+1)); done
     printf '%s\n' ':secret@part@proxy.invalid refused' >&2
     exit 7 ;;
+  */long-token:1)
+    printf '%s' 'token=' >&2
+    i=0
+    while [ "$i" -lt 220 ]; do printf '%s' 'SYNTHETIC_VALUE_' >&2; i=$((i+1)); done
+    printf '\nnext line\n' >&2
+    exit 7 ;;
   */fail:1)
     printf 'private diagnostic\033[31m\n' >&2
     exit 7 ;;
   */long-error:1)
     i=0
     while [ "$i" -lt 3000 ]; do printf x >&2; i=$((i+1)); done
-    printf 'TAIL\033' >&2
+    printf '\nTAIL\033' >&2
     exit 7 ;;
   */bad:1)
     printf 'JSON diagnostic\033[31m' >&2

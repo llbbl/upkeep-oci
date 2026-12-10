@@ -31,6 +31,9 @@ var (
 // always a secret, even inside an image name: guessing which reading is meant leaks the other one.
 func redact(text string, cut bool) string {
 	var spans [][2]int
+	if cut {
+		spans = append(spans, [2]int{0, until(text, 0, "\r\n")})
+	}
 	for _, match := range credentials.FindAllStringIndex(text, -1) {
 		found := text[match[0]:match[1]]
 		at := match[0] + strings.LastIndex(found, "@")

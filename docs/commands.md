@@ -266,7 +266,9 @@ alongside discovery's file gaps. Successful scanner stderr is discarded. A faile
 scan includes at most the last 2 KiB of its stderr in its unavailable detail,
 including when a successful process printed malformed JSON. URL userinfo,
 authorization values and named secret parameters are replaced by `[redacted]`
-before control characters are escaped. A parameter is a name ending in `token`,
+before control characters are escaped. When stderr is cut, its first partial line
+is also replaced by `[redacted]`, unless it starts with a line break.
+A parameter is a name ending in `token`,
 `password`, `passwd`, `secret`, `api_key` or `apikey`, followed by `:` or `=` and
 a value; the value runs to the next space or control character, or to the closing quote when it
 is quoted. It is replaced even where it is part of an image name, because the
