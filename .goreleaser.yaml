@@ -1,0 +1,31 @@
+version: 2
+
+builds:
+  - main: ./cmd/upkeep-oci
+    binary: upkeep-oci
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - >-
+        -s -w
+        -X github.com/llbbl/upkeep-oci/internal/cli.Version={{ .Version }}
+        -X github.com/llbbl/upkeep-oci/internal/cli.Commit={{ .FullCommit }}
+        -X github.com/llbbl/upkeep-oci/internal/cli.Date={{ .CommitDate }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: 'upkeep-oci_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  # The release workflow enables this pipe only to load its supplied notes file.
+  disable: '{{ ne (index .Env "UPKEEP_OCI_RELEASE_NOTES") "1" }}'
