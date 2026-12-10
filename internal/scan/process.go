@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -18,24 +19,93 @@ import (
 )
 
 var (
-	credentials = regexp.MustCompile(`(^|://)[^/\s@]+@(sha(256|384|512):[0-9a-f]{64})?`)
+	credentials = regexp.MustCompile(`(^|://)[^/\s]*@(sha(256|384|512):[0-9a-f]{64})?`)
 	pinned      = regexp.MustCompile(`@sha(256|384|512):[0-9a-f]{64}$`)
+	header      = regexp.MustCompile(`(?i)\bAuthorization:[ \t]*`)
+	scheme      = regexp.MustCompile(`(?i)\b(?:Bearer|Basic)[\pZ\pC]+`)
+	parameter   = regexp.MustCompile(`(?i)(?:token|password|passwd|secret|api_?key)["']?[\pZ\pC]*[:=][\pZ\pC]*["']?`)
 )
 
-// redact replaces the user and password of a URL. cut says the text lost its beginning, so it may
-// start inside one; a name followed by a digest is an image reference and is kept.
+// Every secret is located on the same text before any is replaced, so one value cannot swallow the
+// name of another field and leave that field's value in place. A field name followed by a value is
+// always a secret, even inside an image name: guessing which reading is meant leaks the other one.
 func redact(text string, cut bool) string {
-	return credentials.ReplaceAllStringFunc(text, func(match string) string {
+	var spans [][2]int
+	for _, match := range credentials.FindAllStringIndex(text, -1) {
+		found := text[match[0]:match[1]]
+		at := match[0] + strings.LastIndex(found, "@")
 		switch {
-		case pinned.MatchString(match):
-			return match
-		case strings.HasPrefix(match, "://"):
-			return "://[redacted]@"
+		// A cut tail may start inside URL userinfo, but a lone digest reference is an image.
+		case strings.Count(found, "@") == 1 && pinned.MatchString(found):
+		case strings.HasPrefix(found, "://"):
+			spans = append(spans, [2]int{match[0] + len("://"), at})
 		case cut:
-			return "[redacted]@"
+			spans = append(spans, [2]int{match[0], at})
 		}
-		return match
-	})
+	}
+	for _, match := range header.FindAllStringIndex(text, -1) {
+		spans = append(spans, [2]int{match[1], until(text, match[1], "\r\n")})
+	}
+	for _, match := range scheme.FindAllStringIndex(text, -1) {
+		spans = append(spans, [2]int{match[1], word(text, match[1])})
+	}
+	for _, match := range parameter.FindAllStringIndex(text, -1) {
+		end := word(text, match[1])
+		if quote := text[match[1]-1]; quote == '"' || quote == '\'' {
+			end = closing(text, match[1], quote)
+		}
+		spans = append(spans, [2]int{match[1], end})
+	}
+	slices.SortFunc(spans, func(a, b [2]int) int { return cmp.Compare(a[0], b[0]) })
+	var result strings.Builder
+	copied := 0
+	for _, span := range spans {
+		if span[0] >= span[1] {
+			continue
+		}
+		if span[0] > copied || result.Len() == 0 {
+			result.WriteString(text[copied:span[0]])
+			result.WriteString("[redacted]")
+		}
+		copied = max(copied, span[1])
+	}
+	result.WriteString(text[copied:])
+	return result.String()
+}
+
+// word ends an unquoted value at the first separator or control character, the same set the patterns
+// accept between a name and its value, so no kind of space can split a secret in two.
+func word(text string, start int) int {
+	separator := func(r rune) bool {
+		if r < 0x80 {
+			return r <= ' ' || r == 0x7f
+		}
+		return unicode.In(r, unicode.Z, unicode.C)
+	}
+	if offset := strings.IndexFunc(text[start:], separator); offset >= 0 {
+		return start + offset
+	}
+	return len(text)
+}
+
+func until(text string, start int, stop string) int {
+	if offset := strings.IndexAny(text[start:], stop); offset >= 0 {
+		return start + offset
+	}
+	return len(text)
+}
+
+// closing finds the end of a quoted value: its unescaped closing quote, or the end of the line.
+func closing(text string, start int, quote byte) int {
+	for i := start; i < len(text); i++ {
+		switch text[i] {
+		case '\\':
+			i++
+		case quote, '\r', '\n':
+			return i
+		}
+	}
+	return len(text)
 }
 
 type capture struct {

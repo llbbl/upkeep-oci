@@ -35,6 +35,19 @@ case "$image" in
   */proxy:1)
     printf '%s\n' 'proxy http://user:secret@proxy.invalid:3128 refused' >&2
     exit 7 ;;
+  */multi-proxy:1)
+    printf '%s\n' 'proxy http://user:p@ss@proxy.invalid:3128 refused' >&2
+    exit 7 ;;
+  */authorization:1)
+    printf '%s\n' 'GET https://registry.test/v2/ 401 Authorization: Bearer abc.def-123' 'basic dXNlcjpwYXNz' >&2
+    exit 7 ;;
+  */parameters:1)
+    printf '%s\n' 'https://auth.test/token?service=x&token=abc123&scope=pull' 'password: "hunter2", client_secret=xyz' >&2
+    exit 7 ;;
+  */digest-names:1)
+    digest=sha256:abababababababababababababababababababababababababababababababab
+    printf '%s\n' "image registry.test/token:stable@$digest registry.test/authorization:stable@$digest unavailable token=abc123 Authorization: Bearer xyz" >&2
+    exit 7 ;;
   */address:1)
     printf '%s\n' 'maintainer@example.invalid rejected the pull' >&2
     exit 7 ;;
@@ -42,7 +55,7 @@ case "$image" in
     printf '%s' 'http://' >&2
     i=0
     while [ "$i" -lt 3000 ]; do printf u >&2; i=$((i+1)); done
-    printf '%s\n' ':secret@proxy.invalid refused' >&2
+    printf '%s\n' ':secret@part@proxy.invalid refused' >&2
     exit 7 ;;
   */fail:1)
     printf 'private diagnostic\033[31m\n' >&2

@@ -272,38 +272,152 @@ func TestTrivyWorkingDirectoryInsideRepository(t *testing.T) {
 func TestTrivyRedactsCredentials(t *testing.T) {
 	fakeTrivy(t)
 	s := scanner(t, Options{})
-	_, failure := s.Scan(context.Background(), "proxy:1")
-	if failure == nil || failure.Kind != "scanner_failed" || strings.Contains(failure.Detail, "secret") || !strings.Contains(failure.Detail, "http://[redacted]@proxy.invalid:3128 refused") {
-		t.Fatalf("failure=%v", failure)
-	}
-	// Whether the start of the text is treated as the inside of a URL depends on stderr having been cut.
-	if _, failure := s.Scan(context.Background(), "address:1"); failure == nil || !strings.Contains(failure.Detail, "maintainer@example.invalid rejected") {
-		t.Fatalf("failure=%v", failure)
-	}
-	if _, failure := s.Scan(context.Background(), "long-proxy:1"); failure == nil || strings.Contains(failure.Detail, "secret") || !strings.Contains(failure.Detail, ": [redacted]@proxy.invalid refused") {
-		t.Fatalf("failure=%v", failure)
-	}
-	digest := "sha256:" + strings.Repeat("ab", 32)
 	for _, test := range []struct {
+		image   string
+		secrets []string
+		want    string
+	}{
+		{"proxy:1", []string{"secret"}, "http://[redacted]@proxy.invalid:3128 refused"},
+		{"address:1", nil, "maintainer@example.invalid rejected"},
+		{"long-proxy:1", []string{"secret", "part@"}, ": [redacted]@proxy.invalid refused"},
+		{"multi-proxy:1", []string{"user", "p@ss", "ss@"}, "http://[redacted]@proxy.invalid:3128 refused"},
+		{"authorization:1", []string{"abc.def-123", "dXNlcjpwYXNz"}, "Authorization: [redacted]"},
+		{"parameters:1", []string{"abc123", "hunter2", "xyz", "scope=pull"}, "https://auth.test/token?service=x&token=[redacted]"},
+		{"digest-names:1", []string{"abc123", "xyz", "stable"}, "image registry.test/token:[redacted] registry.test/authorization:[redacted]"},
+	} {
+		t.Run(test.image, func(t *testing.T) {
+			_, failure := s.Scan(context.Background(), test.image)
+			if failure == nil || failure.Kind != "scanner_failed" || !strings.Contains(failure.Detail, test.want) {
+				t.Fatalf("failure=%v", failure)
+			}
+			for _, secret := range test.secrets {
+				if strings.Contains(failure.Detail, secret) {
+					t.Errorf("failure detail contains %q: %s", secret, failure.Detail)
+				}
+			}
+		})
+	}
+}
+
+func TestRedact(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("ab", 32)
+	unit := "authorization:stable@" + digest + " "
+	manyImages := strings.Repeat(unit, 2048/len(unit))
+	manyImages += strings.Repeat("x", 2048-len(manyImages))
+	tests := []struct {
+		name string
 		text string
 		cut  bool
 		want string
 	}{
-		{"cret@proxy.invalid:3128 refused", true, "[redacted]@proxy.invalid:3128 refused"},
-		{"cret@proxy.invalid:3128 refused", false, "cret@proxy.invalid:3128 refused"},
-		{"get https://token@registry.test/v2/ x", false, "get https://[redacted]@registry.test/v2/ x"},
-		{"alpine@" + digest + " not found", false, "alpine@" + digest + " not found"},
-		{"lpine@" + digest + " not found", true, "lpine@" + digest + " not found"},
-		{"pull docker://alpine@" + digest, false, "pull docker://alpine@" + digest},
-		{"pull docker://alpine@sha384:" + strings.Repeat("ab", 48), false, "pull docker://alpine@sha384:" + strings.Repeat("ab", 48)},
-		{"pull docker://alpine@sha512:" + strings.Repeat("ab", 64), false, "pull docker://alpine@sha512:" + strings.Repeat("ab", 64)},
-		{"pull docker://user@sha256:short", false, "pull docker://[redacted]@sha256:short"},
-		{"pull registry.test/app@" + digest, true, "pull registry.test/app@" + digest},
-		{"no credentials here", true, "no credentials here"},
+		{"cut userinfo", "cret@proxy.invalid:3128 refused", true, "[redacted]@proxy.invalid:3128 refused"},
+		{"uncut address", "cret@proxy.invalid:3128 refused", false, "cret@proxy.invalid:3128 refused"},
+		{"URL token", "get https://token@registry.test/v2/ x", false, "get https://[redacted]@registry.test/v2/ x"},
+		{"digest", "alpine@" + digest + " not found", false, "alpine@" + digest + " not found"},
+		{"cut digest", "lpine@" + digest + " not found", true, "lpine@" + digest + " not found"},
+		{"docker digest", "pull docker://alpine@" + digest, false, "pull docker://alpine@" + digest},
+		{"docker sha384", "pull docker://alpine@sha384:" + strings.Repeat("ab", 48), false, "pull docker://alpine@sha384:" + strings.Repeat("ab", 48)},
+		{"docker sha512", "pull docker://alpine@sha512:" + strings.Repeat("ab", 64), false, "pull docker://alpine@sha512:" + strings.Repeat("ab", 64)},
+		{"short digest", "pull docker://user@sha256:short", false, "pull docker://[redacted]@sha256:short"},
+		{"cut registry digest", "pull registry.test/app@" + digest, true, "pull registry.test/app@" + digest},
+		{"plain cut text", "no credentials here", true, "no credentials here"},
+		{"password with at", "proxy http://user:p@ss@proxy.invalid:3128 refused", false, "proxy http://[redacted]@proxy.invalid:3128 refused"},
+		{"cut password with at", "p@ss@proxy.invalid:3128 refused", true, "[redacted]@proxy.invalid:3128 refused"},
+		{"maintainer address", "maintainer@example.invalid rejected", false, "maintainer@example.invalid rejected"},
+		{"userinfo and digest", "docker://user:pw@registry.test/app@" + digest, false, "docker://[redacted]@registry.test/app@" + digest},
+		{"userinfo before digest authority", "docker://user:pw@alpine@" + digest, false, "docker://[redacted]@" + digest},
+		{"multiple URLs", "https://u:p@ss@one.test/v2/ http://u:pw@two.test/", false, "https://[redacted]@one.test/v2/ http://[redacted]@two.test/"},
+		{"authorization image", "image registry.test/authorization:stable@" + digest + " unavailable", false, "image registry.test/authorization:[redacted]"},
+		{"bare authorization image", "authorization:stable@" + digest + " unavailable Authorization: Bearer abc123", false, "authorization:[redacted]"},
+		{"bare parameter image", "token:stable@" + digest + " token=abc123", false, "token:[redacted] token=[redacted]"},
+		{"image as compact value", "token:registry.test/team/app@" + digest + " refused", false, "token:[redacted] refused"},
+		{"field inside a value", "token:stable@" + digest + ";password: hunter2 refused", false, "token:[redacted] [redacted] refused"},
+		{"header after scheme", "server requested Bearer\nAuthorization: Custom abc123", false, "server requested Bearer\n[redacted] [redacted]"},
+		{"scheme inside header", "Authorization: Custom Bearer\nabc123 refused", false, "Authorization: [redacted]\n[redacted] refused"},
+		{"value inside header", "Authorization: Custom token=abc def\nrefused", false, "Authorization: [redacted]\nrefused"},
+		{"empty header", "Authorization:\nrefused", false, "Authorization:\nrefused"},
+		{"vertical tab after scheme", "Basic\vabc123 refused", false, "Basic\v[redacted] refused"},
+		{"no-break space after scheme", "Bearer\u00a0abc123 refused", false, "Bearer\u00a0[redacted] refused"},
+		{"NUL after scheme", "Bearer\x00abc123 refused", false, "Bearer\x00[redacted] refused"},
+		{"vertical tab before quote", "password=\v\"first second\" refused", false, "password=\v\"[redacted]\" refused"},
+		{"no-break space around equals", "token\u00a0=\u00a0abc123 refused", false, "token\u00a0=\u00a0[redacted] refused"},
+		{"value ends at vertical tab", "token=abc123\vrefused", false, "token=[redacted]\vrefused"},
+		{"value ends at DEL", "token=abc123\x7frefused", false, "token=[redacted]\x7frefused"},
+		{"value ends at line separator", "token=abc123\u2028refused", false, "token=[redacted]\u2028refused"},
+		{"invalid bytes stay in the value", "token=abc\xff123 refused", false, "token=[redacted] refused"},
+		{"adjacent values", "password:token:abc123 token=def456", false, "password:[redacted] token=[redacted]"},
+		{"image as secret value", "token=registry.test/app@" + digest, false, "token=[redacted]"},
+		{"image as auth value", "Authorization: Custom registry.test/app@" + digest, false, "Authorization: [redacted]"},
+		{"empty secret", `token="" basic `, false, `token="" basic `},
+		{"nested parameter markers", "token=abc:password=hunter2", false, "token=[redacted]"},
+		{"nested authorization markers", "Authorization: Custom Authorization: abc123", false, "Authorization: [redacted]"},
+		{"authorization", "GET https://registry.test/v2/ 401 Authorization: Bearer abc.def-123", false, "GET https://registry.test/v2/ 401 Authorization: [redacted]"},
+		{"custom authorization", "aUtHoRiZaTiOn: Custom abc.def-123 more secret\nrefused", false, "aUtHoRiZaTiOn: [redacted]\nrefused"},
+		{"bearer", "bEaReR\tabc.def-123 denied", false, "bEaReR\t[redacted] denied"},
+		{"basic", "basic dXNlcjpwYXNz", false, "basic [redacted]"},
+		{"query", "https://auth.test/token?service=x&token=abc123&scope=pull", false, "https://auth.test/token?service=x&token=[redacted]"},
+		{"quoted password", `password: "hunter2"`, false, `password: "[redacted]"`},
+		{"client secret", "client_secret=xyz", false, "client_secret=[redacted]"},
+		{"quoted key", `"PASSWORD" : 'hunter2', service=x`, false, `"PASSWORD" : '[redacted]', service=x`},
+		{"parameter boundaries", "token=abc123&scope=pull password=hunter2,more secret=xyz next", false, "token=[redacted] password=[redacted] secret=[redacted] next"},
+		{"quoted value with spaces", `password: "my secret pass" refused`, false, `password: "[redacted]" refused`},
+		{"escaped quote", `{"password":"ab\"cd ef","user":"x"}`, false, `{"password":"[redacted]","user":"x"}`},
+		{"single quotes", "secret='a b' next", false, "secret='[redacted]' next"},
+		{"unclosed quote", "token=\"abc def\nrefused", false, "token=\"[redacted]\nrefused"},
+		{"prefixed name", "GITHUB_TOKEN=abc123 registry-password: hunter2", false, "GITHUB_TOKEN=[redacted] registry-password: [redacted]"},
+		{"api key forms", "apiKey=abc api_key=def", false, "apiKey=[redacted] api_key=[redacted]"},
+		{"URL and parameter overlap", "redirect://token=abc@def refused", false, "redirect://[redacted] refused"},
+		{"cut tail and parameter", "en=abc@proxy.invalid token=def", true, "[redacted]@proxy.invalid token=[redacted]"},
+		{"tokenizer prose", "tokenizer failed", false, "tokenizer failed"},
+		{"password prose", "the password was rejected", false, "the password was rejected"},
+		{"long plain", strings.Repeat("x", 2048), false, strings.Repeat("x", 2048)},
+		{"long userinfo", "https://" + strings.Repeat("@", 2030) + "proxy.test", false, "https://[redacted]@proxy.test"},
+		{"long cut userinfo", strings.Repeat("@", 2047) + "x", true, "[redacted]@x"},
+		{"long key near misses", strings.Repeat("token ", 341) + "xx", false, strings.Repeat("token ", 341) + "xx"},
+		{"long pinned headers", manyImages, false, "authorization:[redacted]"},
+	}
+	for _, name := range []string{"token", "access_token", "refresh_token", "id_token", "password", "passwd", "secret", "client_secret", "api_key", "apikey"} {
+		tests = append(tests, struct {
+			name string
+			text string
+			cut  bool
+			want string
+		}{"parameter " + name, strings.ToUpper(name) + " = abc123", false, strings.ToUpper(name) + " = [redacted]"})
+		tests = append(tests, struct {
+			name string
+			text string
+			cut  bool
+			want string
+		}{"pinned " + name, "registry.test/" + name + ":stable@" + digest + " " + name + "=abc123", false, "registry.test/" + name + ":[redacted] " + name + "=[redacted]"})
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := redact(test.text, test.cut); got != test.want {
+				t.Errorf("redact(%q, %t)=%q want %q", test.text, test.cut, got, test.want)
+			}
+		})
+	}
+}
+
+func BenchmarkRedact(b *testing.B) {
+	unit := "authorization:stable@sha256:" + strings.Repeat("ab", 32) + " "
+	manyImages := strings.Repeat(unit, 2048/len(unit))
+	manyImages += strings.Repeat("x", 2048-len(manyImages))
+	for name, text := range map[string]string{
+		"plain":    strings.Repeat("x", 2048),
+		"userinfo": "https://" + strings.Repeat("@", 2030) + "proxy.test",
+		"cut":      strings.Repeat("@", 2047) + "x",
+		"keys":     strings.Repeat("token ", 341) + "xx",
+		"pinned":   manyImages,
 	} {
-		if got := redact(test.text, test.cut); got != test.want {
-			t.Errorf("redact(%q, %t)=%q want %q", test.text, test.cut, got, test.want)
-		}
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				redact(text, name == "cut")
+			}
+			if b.Elapsed()/time.Duration(b.N) >= time.Millisecond {
+				b.Fatal("redacting 2 KiB exceeded one millisecond per call")
+			}
+		})
 	}
 }
 
