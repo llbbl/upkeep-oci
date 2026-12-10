@@ -138,7 +138,8 @@ run_case() {
     if [ "$name" = curl-config ]; then
         printf 'url = "file://%s/payload/extra"\noutput = "%s/curl-config-leak"\n' "$work" "$work" > "$work/home/.curlrc"
     fi
-    for tool in mkdir mktemp rm grep awk chmod cat mv env; do
+    # GNU tar runs gzip from PATH; bsdtar has it built in.
+    for tool in mkdir mktemp rm grep awk chmod cat mv env gzip; do
         ln -s "$(command -v "$tool")" "$work/tools/$tool"
     done
     printf '#!/bin/sh\ncase "$1" in -s) printf "%%s\\n" "$TEST_SYSTEM" ;; -m) printf "%%s\\n" "$TEST_MACHINE" ;; *) exit 1 ;; esac\n' > "$work/tools/uname"
