@@ -53,7 +53,7 @@ tidy-check:
     go mod tidy -diff
 
 # Run formatting, vet, lint, module, build and test checks in order.
-check: format-check vet lint tidy-check build test
+check: format-check vet lint tidy-check build test test-release-policy
 
 # Write coverage.out and print total test coverage.
 coverage:
@@ -65,3 +65,23 @@ install-local: build
     install_dir="${UPKEEP_OCI_INSTALL_DIR:-$HOME/.local/bin}"; \
     install -d "$install_dir"; \
     install -m 755 ./bin/upkeep-oci "$install_dir/upkeep-oci"
+
+# Print the next release tag, or nothing when no release is due.
+next-version:
+    @bash ./scripts/release-version.sh
+
+# Print the complete changelog.
+changelog:
+    git cliff --offline --no-exec --use-branch-tags
+
+# Preview the notes for commits that have not been released.
+release-notes:
+    git cliff --offline --no-exec --use-branch-tags --unreleased --strip header
+
+# Build release archives locally without publishing.
+snapshot:
+    goreleaser release --snapshot --clean
+
+# Verify version policy using temporary repositories.
+test-release-policy:
+    bash ./scripts/release-version_test.sh

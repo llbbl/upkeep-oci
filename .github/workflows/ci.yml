@@ -34,5 +34,12 @@ jobs:
         with:
           version: v2.14.0
           install-only: true
+      - name: Install git-cliff
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: git-cliff@2.14.2
+          fallback: none
       - name: Check
-        run: just check
+        run: |
+          set -euo pipefail
+          just check
