@@ -9,7 +9,24 @@ Inventory image references, check freshness, lint pinning and Dockerfile mistake
 and audit known vulnerabilities with Trivy. Commands report findings without
 rewriting files or building images.
 
-Build with the Go version in `mise.toml`:
+## Install
+
+Install the latest release for macOS or Linux (amd64 or arm64) to `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/llbbl/upkeep-oci/main/scripts/install.sh | sh
+```
+
+To pin a version and choose a directory, download the script and set its environment:
+
+```sh
+UPKEEP_OCI_VERSION=v0.1.0 UPKEEP_OCI_INSTALL_DIR="$HOME/bin" sh install.sh
+```
+
+The installer verifies SHA-256 before replacing the binary. Add the install
+directory to PATH. Releases must be accessible; this repository is currently private.
+
+Or build with the Go version in `mise.toml`:
 
 ```sh
 go build -o ./bin/upkeep-oci ./cmd/upkeep-oci

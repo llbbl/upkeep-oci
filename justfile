@@ -53,7 +53,7 @@ tidy-check:
     go mod tidy -diff
 
 # Run formatting, vet, lint, module, build and test checks in order.
-check: format-check vet lint tidy-check build test test-release-policy
+check: format-check vet lint tidy-check build test test-release-policy test-install
 
 # Write coverage.out and print total test coverage.
 coverage:
@@ -85,3 +85,7 @@ snapshot:
 # Verify version policy using temporary repositories.
 test-release-policy:
     bash ./scripts/release-version_test.sh
+
+# Verify the installer against local release fixtures.
+test-install:
+    sh ./scripts/install_test.sh
