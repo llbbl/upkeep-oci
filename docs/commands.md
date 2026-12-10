@@ -263,7 +263,12 @@ non-image artifact is rejected. Unavailable reasons include
 `output_too_large`, `finding_limit`, `invalid_reference`, `unresolved_reference`
 and `image_limit`,
 alongside discovery's file gaps. Successful scanner stderr is discarded. A failed
-scan includes at most the last 2 KiB of its stderr, with control characters
-escaped and the user and password of any URL replaced by `[redacted]`,
-in its unavailable detail, including when a successful process printed
-malformed JSON.
+scan includes at most the last 2 KiB of its stderr in its unavailable detail,
+including when a successful process printed malformed JSON. URL userinfo,
+authorization values and named secret parameters are replaced by `[redacted]`
+before control characters are escaped. A parameter is a name ending in `token`,
+`password`, `passwd`, `secret`, `api_key` or `apikey`, followed by `:` or `=` and
+a value; the value runs to the next space or control character, or to the closing quote when it
+is quoted. It is replaced even where it is part of an image name, because the
+entry already names the image. The rest of the scanner's message is
+shown as written.
