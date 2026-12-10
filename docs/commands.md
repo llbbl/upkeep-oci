@@ -1,8 +1,21 @@
 # Commands
 
+All commands accept `--json`, `--verbose` and `--log-level debug|info|warn|error`.
+The complete JSON examples below are generated from the test fixtures with fake
+registry and scanner services, not live registry or vulnerability data.
+
 ## deps
 
 ```sh
+upkeep-oci deps --json
+```
+
+<!-- command-output: upkeep-oci deps --json -->
+```json
+{"schema_version":1,"complete":true,"unavailable":[],"images":[{"image":"registry.test/current","current":"1","latest":"1","update_type":"","locations":[{"file":"Dockerfile","line":7}]},{"image":"registry.test/minor","current":"1.0","latest":"1.1","update_type":"minor","locations":[{"file":"Dockerfile","line":5}]},{"image":"registry.test/patch","current":"1.0.0","latest":"1.0.1","update_type":"patch","locations":[{"file":"Dockerfile","line":4}]},{"image":"registry.test/postgres","current":"1.0","latest":"2.0","update_type":"major","note":"Read the release notes and take a backup before upgrading.","locations":[{"file":"Dockerfile","line":3},{"file":"compose.yaml","line":3}]},{"image":"registry.test/variant","current":"1-alpine3.20","latest":"1-alpine3.21","update_type":"variant","variant_version_change":{"from":"3.20","to":"3.21"},"locations":[{"file":"Dockerfile","line":6}]}],"digest_drift":[{"image":"registry.test/postgres:1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","current":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","latest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","locations":[{"file":"Dockerfile","line":3},{"file":"compose.yaml","line":3}]}],"unversioned":[{"image":"registry.test/stable:latest","reason":"tag has no comparable version","locations":[{"file":"Dockerfile","line":8}]},{"image":"registry.test/untagged","reason":"reference has no tag","locations":[{"file":"Dockerfile","line":9}]}],"unresolved":[{"image":"${HOST}/app:${VERSION}","reason":"unresolved variables: VERSION","locations":[{"file":"Dockerfile","line":10}]}],"summary":{"total":8,"checked":5,"outdated":4,"major":1,"minor":1,"patch":1,"variant":1}}
+```
+
+```text
 upkeep-oci deps [path] [--file <name> ...] [--fail-on-outdated <major|minor|patch>] [--json]
 ```
 
@@ -66,6 +79,15 @@ value, exit 2 with no report.
 ## detect
 
 ```sh
+upkeep-oci detect --json
+```
+
+<!-- command-output: upkeep-oci detect --json -->
+```json
+{"schema_version":1,"complete":true,"unavailable":[],"files":[{"path":"Dockerfile","kind":"dockerfile"},{"path":"app/release.recipe","kind":"dockerfile"},{"path":"compose.yaml","kind":"compose"}],"images":[{"image":"alpine:3.21","raw":"alpine:3.21","resolved":true,"unresolved_variables":[],"locations":[{"file":"Dockerfile","line":4},{"file":"app/release.recipe","line":1},{"file":"compose.yaml","line":11}]},{"image":"busybox:1.37","raw":"busybox:1.37","resolved":true,"unresolved_variables":[],"locations":[{"file":"Dockerfile","line":3}]},{"image":"nginx:1.27","raw":"nginx:${TAG:-1.27}","resolved":true,"unresolved_variables":[],"locations":[{"file":"compose.yaml","line":3}]},{"image":"node:22-alpine","raw":"node:${NODE_VERSION}","resolved":true,"unresolved_variables":[],"locations":[{"file":"Dockerfile","line":2}]},{"image":"postgres:${POSTGRES_VERSION}","raw":"postgres:${POSTGRES_VERSION}","resolved":false,"unresolved_variables":["POSTGRES_VERSION"],"locations":[{"file":"compose.yaml","line":5}]}],"tools":{"docker":{"present":true,"version":"Docker version 29.0.0"},"trivy":{"present":true,"version":""},"grype":{"present":false,"version":""}}}
+```
+
+```text
 upkeep-oci detect [path] [--file <name> ...] [--json]
 ```
 
@@ -155,6 +177,15 @@ measured report incomplete.
 ## lint
 
 ```sh
+upkeep-oci lint --json
+```
+
+<!-- command-output: upkeep-oci lint --json -->
+```json
+{"schema_version":1,"complete":true,"unavailable":[],"findings":[{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: node:22-alpine","file":"Dockerfile","line":2},{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: busybox:1.37","file":"Dockerfile","line":3},{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: alpine:3.21","file":"Dockerfile","line":4},{"rule":"OCI003","severity":"moderate","message":"Final stage has no USER instruction","file":"Dockerfile","line":4},{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: alpine:3.21","file":"app/release.recipe","line":1},{"rule":"OCI003","severity":"moderate","message":"Final stage has no USER instruction","file":"app/release.recipe","line":1},{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: nginx:1.27","file":"compose.yaml","line":3},{"rule":"OCI002","severity":"info","message":"Image uses a mutable tag without a digest: alpine:3.21","file":"compose.yaml","line":11}],"summary":{"critical":0,"high":0,"moderate":2,"low":0,"info":6,"total":8,"suppressed":0,"skipped":1}}
+```
+
+```text
 upkeep-oci lint [path] [--file <name> ...] [--fail-on <severity>] [--json]
 ```
 
@@ -191,6 +222,15 @@ to 200 bytes, including an ellipsis when shortened.
 ## audit
 
 ```sh
+upkeep-oci audit --json
+```
+
+<!-- command-output: upkeep-oci audit --json -->
+```json
+{"schema_version":1,"complete":false,"unavailable":[{"what":"postgres:${POSTGRES_VERSION}","reason":"unresolved_reference","detail":"missing variables: POSTGRES_VERSION"}],"scanner":{"name":"trivy","version":"Version: 0.77.0","probed":true,"available":true,"argument_separator":true},"images":[{"image":"docker.io/library/alpine:3.21","scanned":true,"locations":[{"file":"Dockerfile","line":4},{"file":"app/release.recipe","line":1},{"file":"compose.yaml","line":11}]},{"image":"docker.io/library/busybox:1.37","scanned":true,"locations":[{"file":"Dockerfile","line":3}]},{"image":"docker.io/library/nginx:1.27","scanned":true,"locations":[{"file":"compose.yaml","line":3}]},{"image":"docker.io/library/node:22-alpine","scanned":true,"locations":[{"file":"Dockerfile","line":2}]}],"skipped":[{"image":"postgres:${POSTGRES_VERSION}","reason":"unresolved reference: POSTGRES_VERSION","locations":[{"file":"compose.yaml","line":5}]}],"findings":[{"advisory_id":"CVE-CRITICAL","image":"docker.io/library/alpine:3.21","package":"openssl","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"critical","title":"Critical issue"},{"advisory_id":"CVE-HIGH","image":"docker.io/library/alpine:3.21","package":"busybox","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"high","title":"High issue"},{"advisory_id":"CVE-MEDIUM","image":"docker.io/library/alpine:3.21","package":"libc","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"moderate","title":"Medium issue"},{"advisory_id":"CVE-LOW","image":"docker.io/library/alpine:3.21","package":"zlib","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"low","title":"Low issue"},{"advisory_id":"CVE-UNKNOWN","image":"docker.io/library/alpine:3.21","package":"odd\u001b[2J","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"info","title":"Title\u001b[31m unsafe"},{"advisory_id":"CVE-CRITICAL","image":"docker.io/library/busybox:1.37","package":"openssl","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"critical","title":"Critical issue"},{"advisory_id":"CVE-HIGH","image":"docker.io/library/busybox:1.37","package":"busybox","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"high","title":"High issue"},{"advisory_id":"CVE-MEDIUM","image":"docker.io/library/busybox:1.37","package":"libc","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"moderate","title":"Medium issue"},{"advisory_id":"CVE-LOW","image":"docker.io/library/busybox:1.37","package":"zlib","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"low","title":"Low issue"},{"advisory_id":"CVE-UNKNOWN","image":"docker.io/library/busybox:1.37","package":"odd\u001b[2J","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"info","title":"Title\u001b[31m unsafe"},{"advisory_id":"CVE-CRITICAL","image":"docker.io/library/nginx:1.27","package":"openssl","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"critical","title":"Critical issue"},{"advisory_id":"CVE-HIGH","image":"docker.io/library/nginx:1.27","package":"busybox","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"high","title":"High issue"},{"advisory_id":"CVE-MEDIUM","image":"docker.io/library/nginx:1.27","package":"libc","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"moderate","title":"Medium issue"},{"advisory_id":"CVE-LOW","image":"docker.io/library/nginx:1.27","package":"zlib","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"low","title":"Low issue"},{"advisory_id":"CVE-UNKNOWN","image":"docker.io/library/nginx:1.27","package":"odd\u001b[2J","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"info","title":"Title\u001b[31m unsafe"},{"advisory_id":"CVE-CRITICAL","image":"docker.io/library/node:22-alpine","package":"openssl","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"critical","title":"Critical issue"},{"advisory_id":"CVE-HIGH","image":"docker.io/library/node:22-alpine","package":"busybox","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"high","title":"High issue"},{"advisory_id":"CVE-MEDIUM","image":"docker.io/library/node:22-alpine","package":"libc","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"moderate","title":"Medium issue"},{"advisory_id":"CVE-LOW","image":"docker.io/library/node:22-alpine","package":"zlib","installed_version":"1.0","fixed_version":"1.1","fix_available":true,"severity":"low","title":"Low issue"},{"advisory_id":"CVE-UNKNOWN","image":"docker.io/library/node:22-alpine","package":"odd\u001b[2J","installed_version":"1.0","fixed_version":"","fix_available":false,"severity":"info","title":"Title\u001b[31m unsafe"}],"summary":{"critical":4,"high":4,"moderate":4,"low":4,"info":4,"total":20}}
+```
+
+```text
 upkeep-oci audit [path] [--file <name> ...] [--fail-on <severity>] [--json]
 ```
 
@@ -242,7 +282,7 @@ reported as `finding_limit` and none of its findings are listed. Capability
 probes use a one-second
 timeout and smaller output bounds. Image references are validated and rendered
 from parsed components before any scan, and passed as a single argument.
-The configured deadline is also passed through Trivy's `--timeout` flag.
+The configured deadline is also passed through the `trivy --timeout` flag.
 Trivy is found on PATH as a shell finds it. If that executable, or the file it
 links to, is inside the scan root, it is not run and every image is reported
 as `scanner_unavailable`; audit does not look further along PATH for another.

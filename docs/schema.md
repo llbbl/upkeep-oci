@@ -83,7 +83,7 @@ Help and version output are also not reports and carry no `schema_version`.
 Their existing JSON shapes are `{"help":"..."}` and `{"version":"dev"}`;
 version may also carry `commit` and `date`.
 
-The command implementations will add these opt-in gates:
+The commands provide these opt-in gates:
 
 | Gate | Commands | Rejects with exit 1 when |
 | --- | --- | --- |
@@ -91,9 +91,8 @@ The command implementations will add these opt-in gates:
 | `--fail-on <severity>` | lint | A finding has the named severity or a more severe one, or an unavailable entry has a reason other than `finding_limit`. Skipped unresolved references do not reject the gate. |
 | `--fail-on-outdated <major\|minor\|patch>` | deps | An outdated tag meets the selected classification threshold (major; major or minor; any of the three, respectively). |
 
-Gates do not change report contents. They are named here for the shared policy
-and are implemented by their owning commands later; they are not available on
-the stubs. Invalid gate arguments will exit 2.
+Gates do not change report contents. Each command applies its gate after writing
+the full report. Invalid gate arguments exit 2.
 
 ## Worked examples
 
@@ -245,3 +244,29 @@ Files are only rewritten with the test binary's `-update` flag or
 that imports the helper, or `UPDATE_GOLDEN=1 go test -count=1 ./...` across packages.
 Create the `testdata` directory first, review generated changes, and keep update
 mode off in CI. Missing files fail outside update mode.
+
+Documented command output uses an HTML comment of the form
+`<!-- command-output: INVOCATION -->` on its own line. The marker contains the
+exact invocation, without a path, such as `upkeep-oci detect --json`. Above it
+are a `sh` or `bash` fenced block holding only that invocation and one empty
+line; below it are a `json` or `text` fenced block holding the output and one
+empty line or the end of the file. Every line of this layout ends with a
+newline, a closing line at the end of the file included. The output block closes with a line that
+is exactly three backticks; no other line in it contains three backticks, and
+it has no empty line.
+A marker laid out any other way is an error. Tests run the invocation from a
+temporary copy of the CLI repository fixture (the deps fixture for `deps`),
+with the fake registry and scanner; it must exit 0 and print nothing on
+stderr. Output bytes, including their trailing newline, are compared exactly.
+A document with an error is reported and never rewritten, even in update mode.
+Illustrative schema objects and Dockerfile snippets without a marker are not
+captured command output.
+
+`go test ./internal/cli -run TestDocumentation` regenerates the marked output in
+README.md and every `.md` file under `docs/` and `skills/`, and compares it
+exactly. `UPDATE_GOLDEN=1 go test ./internal/cli -run TestDocumentationExamples -count=1`
+rewrites it: everything between the output block's opening line and its
+closing line is replaced, so review the diff before accepting it. The
+invocation in a marker starts with its command and is plain: no flag before
+the command, and no quotes, pipes or placeholders. Nothing else in a document
+is checked against the CLI yet.
