@@ -11,7 +11,14 @@ rewriting files or building images.
 
 ## Install
 
-Install the latest release for macOS or Linux (amd64 or arm64) to `~/.local/bin`:
+With Homebrew, on macOS or Linux:
+
+```sh
+brew install llbbl/tap/upkeep-oci
+```
+
+Or use the install script, which puts the latest release for macOS or Linux
+(amd64 or arm64) in `~/.local/bin`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/llbbl/upkeep-oci/main/scripts/install.sh | sh
@@ -24,7 +31,7 @@ UPKEEP_OCI_VERSION=v0.1.0 UPKEEP_OCI_INSTALL_DIR="$HOME/bin" sh install.sh
 ```
 
 The installer verifies SHA-256 before replacing the binary. Add the install
-directory to PATH. Releases must be accessible; this repository is currently private.
+directory to PATH.
 
 Or build with the Go version in `mise.toml`:
 

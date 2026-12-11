@@ -61,6 +61,11 @@ selects exactly one version for the host platform, verifies the downloaded
 archive's SHA-256, and installs only `upkeep-oci`. Keep the installer and its
 fixture tests aligned with any change to the release asset names or checksums.
 
+The Homebrew formula lives in
+[llbbl/homebrew-tap](https://github.com/llbbl/homebrew-tap). A scheduled workflow
+there regenerates it from the latest release once that release is a day old, and
+it depends on the same archive names and `checksums.txt`.
+
 ## Bootstrap the first release
 
 The owner decides when to publish the first release. Once the intended commit
