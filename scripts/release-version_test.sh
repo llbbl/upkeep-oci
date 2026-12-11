@@ -33,74 +33,115 @@ run_case() {
   local repo="$tmp/$name"
   git -c init.defaultBranch=main init --quiet "$repo"
   git -C "$repo" config core.hooksPath /dev/null
-  commit -m 'chore: baseline'
-  if [[ "$name" != no-tags && "$name" != no-reachable-tags ]]; then
+  if [[ "$name" != no-head ]]; then
+    commit -m 'chore: baseline'
+  fi
+  if [[ "$name" != no-head && "$name" != no-tags && "$name" != no-tags-breaking && "$name" != no-reachable-tags ]]; then
     git -C "$repo" tag v0.4.7
   fi
   case "$name" in
+    no-head) expected_status=128 ;;
     no-tags) commit -m 'feat: first feature' ;;
+    no-tags-breaking) commit -m 'feat!: first feature' ;;
     no-reachable-tags)
       other_branch_tag v9.0.0
       commit -m 'feat: first feature'
       ;;
-    pre1-fix|pre1-perf|pre1-feat)
-      commit -m "${name#pre1-}: ordinary change"
+    patch-fix|patch-perf|patch-feat)
+      commit -m "${name#patch-}: ordinary change"
       expected=v0.4.8
       ;;
-    post1-fix|post1-perf|post1-feat)
-      git -C "$repo" tag v1.2.3
-      git -C "$repo" tag -d v0.4.7 >/dev/null
-      commit -m "${name#post1-}: ordinary change"
-      expected=v1.2.4
+    major-tag|major-prerelease|major-only|major-high)
+      if [[ "$name" == major-prerelease ]]; then
+        git -C "$repo" tag v1-rc
+        diagnostic='major releases are disabled; found tag v1-rc'
+      elif [[ "$name" == major-high ]]; then
+        git -C "$repo" tag v9.0.0
+        diagnostic='major releases are disabled; found tag v9.0.0'
+      else
+        git -C "$repo" tag v1.0.0
+        diagnostic='major releases are disabled; found tag v1.0.0'
+      fi
+      if [[ "$name" == major-only ]]; then
+        git -C "$repo" tag -d v0.4.7 >/dev/null
+      fi
+      expected_status=1
       ;;
-    pre1-breaking-bang|pre1-breaking-footer|pre1-breaking-other)
+    breaking-bang|breaking-fix|breaking-docs|breaking-uppercase|breaking-footer|breaking-hyphen)
       case "$name" in
-        *bang) commit -m 'feat(api)!: change interface' ;;
-        *footer) commit -m 'fix: change interface' -m 'BREAKING CHANGE: new interface required' ;;
-        *other) commit -m 'docs!: change contract' ;;
+        breaking-bang) commit -m 'feat(api)!: change interface' ;;
+        breaking-fix) commit -m 'fix!: change interface' ;;
+        breaking-docs) commit -m 'docs!: change contract' ;;
+        breaking-uppercase) commit -m 'FEAT!: change contract' ;;
+        breaking-footer) commit -m 'fix: change interface' -m 'BREAKING CHANGE: new interface required' ;;
+        breaking-hyphen) commit -m 'chore: change interface' -m 'BREAKING-CHANGE: new interface required' ;;
       esac
-      expected=v0.5.0
+      expected_status=1
+      diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
       ;;
-    prezero-breaking)
-      git -C "$repo" tag v0.0.7
-      git -C "$repo" tag -d v0.4.7 >/dev/null
-      commit -m 'fix!: change contract'
-      expected=v0.1.0
+    breaking-earlier)
+      commit -m 'feat!: change interface'
+      diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
+      commit -m 'docs: ordinary change'
+      expected_status=1
       ;;
-    post1-breaking-bang|post1-breaking-footer)
-      git -C "$repo" tag v1.2.3
+    breaking-merge)
+      git -C "$repo" checkout --quiet -b side
+      commit -m 'chore: branch change'
+      git -C "$repo" checkout --quiet main
+      git -C "$repo" -c commit.gpgsign=false merge --quiet --no-ff side \
+        -m 'Merge side' -m 'BREAKING CHANGE: new interface required'
+      expected_status=1
+      diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
+      ;;
+    breaking-side-parent)
+      git -C "$repo" checkout --quiet -b side
+      commit -m 'fix!: side branch contract'
+      diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
+      git -C "$repo" checkout --quiet main
+      git -C "$repo" -c commit.gpgsign=false merge --quiet --no-ff side -m 'Merge side'
+      expected_status=1
+      ;;
+    bang-in-description)
+      commit -m 'fix: handle ! in names'
+      expected=v0.4.8
+      ;;
+    unanchored-footer)
+      commit -m 'fix: ordinary change' -m 'this is not a BREAKING CHANGE: really'
+      expected=v0.4.8
+      ;;
+    lowercase-footer)
+      commit -m 'fix: ordinary change' -m 'breaking change: new interface'
+      expected=v0.4.8
+      ;;
+    breaking-at-baseline|breaking-before-baseline)
       git -C "$repo" tag -d v0.4.7 >/dev/null
-      case "$name" in
-        *bang) commit -m 'refactor!: change interface' ;;
-        *footer) commit -m 'chore: change interface' -m 'BREAKING CHANGE: new interface required' ;;
-      esac
-      expected=v2.0.0
+      commit -m 'feat!: already released' -m 'BREAKING CHANGE: already released'
+      if [[ "$name" == breaking-before-baseline ]]; then
+        commit -m 'chore: release baseline'
+      fi
+      git -C "$repo" tag v0.4.7
+      commit -m 'fix: ordinary change'
+      expected=v0.4.8
       ;;
     other-*) commit -m "${name#other-}: routine change" ;;
     nonconventional) commit -m 'Update image handling' ;;
     no-commits) ;;
-    mixed-breaking)
-      commit -m 'feat: ordinary change'
-      commit -m 'ci: adjust workflow'
-      commit -m 'fix!: change contract'
-      expected=v0.5.0
-      ;;
     scoped-fix)
       commit -m 'fix(parser): correct image handling'
       expected=v0.4.8
       ;;
-    latest-reachable)
+    manual-minor)
       commit -m 'feat: previous release'
+      git -C "$repo" tag v0.5.0
+      commit -m 'fix: new change'
+      expected=v0.5.1
+      ;;
+    aliased-baseline)
+      git -C "$repo" tag v0.5.0
       git -C "$repo" tag v0.6.0
       commit -m 'fix: new change'
       expected=v0.6.1
-      ;;
-    aliased-baseline)
-      git -C "$repo" tag v1.2.3
-      git -C "$repo" tag v1.5.0
-      git -C "$repo" tag -d v0.4.7 >/dev/null
-      commit -m 'fix: new change'
-      expected=v1.5.1
       ;;
     foreign-tag)
       other_branch_tag v9.0.0
@@ -111,10 +152,10 @@ run_case() {
       other_branch_tag v0.4.8
       commit -m 'fix: ordinary change'
       expected_status=1
-      diagnostic='computed tag already exists'
+      diagnostic='computed tag already exists: v0.4.8'
       ;;
     prerelease-alias)
-      git -C "$repo" tag v0.4.7-rc.1
+      git -C "$repo" tag v0.5.0-rc.1
       commit -m "fix: ordinary change"
       expected=v0.4.8
       ;;
@@ -124,9 +165,13 @@ run_case() {
       commit -m "chore: routine change"
       expected=v0.4.8
       ;;
-    prerelease-only|partial-version)
+    prerelease-only|partial-version|zero-baseline)
       git -C "$repo" tag -d v0.4.7 >/dev/null
-      if [[ "$name" == prerelease-only ]]; then git -C "$repo" tag v0.5.0-rc.1; else git -C "$repo" tag v1; fi
+      case "$name" in
+        prerelease-only) git -C "$repo" tag v0.5.0-rc.1 ;;
+        partial-version) git -C "$repo" tag v0.5 ;;
+        zero-baseline) git -C "$repo" tag v0.0.0; expected=v0.0.1 ;;
+      esac
       commit -m "feat: ordinary change"
       ;;
     released-feature)
@@ -141,55 +186,55 @@ run_case() {
       commit -m "fix: ordinary change"
       expected=v0.6.1
       ;;
-    major-order)
-      git -C "$repo" tag v1.2.0
-      git -C "$repo" tag v0.30.0
-      git -C "$repo" tag v10.0.0
-      git -C "$repo" tag v9.9.9
-      commit -m "fix: ordinary change"
-      expected=v10.0.1
-      ;;
     oversized-field)
       git -C "$repo" tag v0.4.9223372036854775807
       git -C "$repo" tag v0.4.1000000000
       git -C "$repo" tag v0.1000000000.0
-      git -C "$repo" tag v1000000000.0.0
       commit -m "fix: ordinary change"
       expected=v0.4.8
       ;;
-    major-limit|minor-limit)
-      if [[ "$name" == major-limit ]]; then git -C "$repo" tag v999999999.2.3; else git -C "$repo" tag v0.999999999.3; fi
-      commit -m "fix!: change contract"
-      expected_status=1
-      diagnostic="computed tag is out of range"
+    minor-limit|patch-limit)
+      if [[ "$name" == minor-limit ]]; then
+        git -C "$repo" tag v0.999999999.3
+        expected=v0.999999999.4
+      else
+        git -C "$repo" tag v0.4.999999998
+        expected=v0.4.999999999
+      fi
+      commit -m 'feat: ordinary change'
       ;;
     field-limit)
       git -C "$repo" tag v0.4.999999999
       commit -m "fix: ordinary change"
       expected_status=1
-      diagnostic="computed tag is out of range"
+      diagnostic='computed tag is out of range: v0.4.1000000000'
       ;;
     leading-zero)
-      git -C "$repo" tag -d v0.4.7 >/dev/null
-      git -C "$repo" tag v01.2.3
-      git -C "$repo" tag v1.02.3
-      git -C "$repo" tag v1.2.03
+      git -C "$repo" tag v00.5.0
+      git -C "$repo" tag v0.05.0
+      git -C "$repo" tag v0.5.00
       commit -m "fix: ordinary change"
+      expected=v0.4.8
       ;;
     breaking-before-lower-tag)
       git -C "$repo" tag v0.6.0
       commit -m "fix!: new contract"
+      diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
       git -C "$repo" tag v0.4.8
       commit -m "chore: routine change"
-      expected=v0.7.0
+      expected_status=1
       ;;
-    numeric-order)
-      git -C "$repo" tag v0.4.9
-      git -C "$repo" tag v0.10.9
-      git -C "$repo" tag v0.10.10
-      git -C "$repo" tag v0.9.30
+    minor-order|patch-order)
+      if [[ "$name" == minor-order ]]; then
+        git -C "$repo" tag v0.9.9
+        git -C "$repo" tag v0.10.0
+        expected=v0.10.1
+      else
+        git -C "$repo" tag v0.4.9
+        git -C "$repo" tag v0.4.10
+        expected=v0.4.11
+      fi
       commit -m "fix: ordinary change"
-      expected=v0.10.11
       ;;
     *) printf 'unknown case: %s\n' "$name" >&2; exit 1 ;;
   esac
@@ -204,7 +249,7 @@ run_case() {
     printf '%s\n' "$expected" > "$tmp/expected"
   fi
   if [[ "$actual_status" != "$expected_status" ]] || ! cmp -s "$tmp/expected" "$tmp/stdout" ||
-    { [[ -n "$diagnostic" ]] && ! grep -Fq "$diagnostic" "$tmp/stderr"; }; then
+    { [[ -n "$diagnostic" ]] && ! grep -Fxq "release-version: $diagnostic" "$tmp/stderr"; }; then
     printf '%s: expected status %s and tag [%s], got status %s and stdout:\n' \
       "$name" "$expected_status" "$expected" "$actual_status" >&2
     cat "$tmp/stdout" "$tmp/stderr" >&2
@@ -213,14 +258,16 @@ run_case() {
   printf 'PASS %s\n' "$name"
 }
 
-cases=(no-tags no-reachable-tags pre1-fix pre1-perf pre1-feat
-  post1-fix post1-perf post1-feat pre1-breaking-bang pre1-breaking-footer
-  pre1-breaking-other prezero-breaking post1-breaking-bang post1-breaking-footer
+cases=(no-head no-tags no-tags-breaking no-reachable-tags patch-fix patch-perf patch-feat
+  major-tag major-prerelease major-only major-high
+  breaking-bang breaking-fix breaking-docs breaking-uppercase breaking-footer breaking-hyphen
+  breaking-earlier breaking-merge breaking-side-parent bang-in-description unanchored-footer lowercase-footer
+  breaking-at-baseline breaking-before-baseline
   other-chore other-docs other-ci other-test other-refactor other-build other-style other-custom
-  nonconventional no-commits mixed-breaking scoped-fix latest-reachable foreign-tag
+  nonconventional no-commits scoped-fix manual-minor foreign-tag
   aliased-baseline collision prerelease-alias prerelease-nearer
-  prerelease-only partial-version released-feature highest-not-nearest major-order numeric-order
-  oversized-field field-limit major-limit minor-limit leading-zero
+  prerelease-only partial-version zero-baseline released-feature highest-not-nearest minor-order patch-order
+  oversized-field field-limit minor-limit patch-limit leading-zero
   breaking-before-lower-tag)
 for name in "${cases[@]}"; do
   if [[ -z "${1:-}" || "$1" == "$name" ]]; then

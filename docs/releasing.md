@@ -1,14 +1,14 @@
 # Releasing
 
 After the first release, a push to `main` runs the release policy tests and
-examines conventional commits since the baseline: the highest
-`vMAJOR.MINOR.PATCH` tag reachable from the pushed commit, each number without
-leading zeros and at most nine digits. Other `v*` tags,
-such as pre-releases, are ignored. If a release is due, the workflow pushes the
-next tag and calls the release workflow directly. A version tag pushed by hand
-also starts the release workflow.
+examines commits since the highest reachable `v0.MINOR.PATCH` release tag.
+Minor and patch numbers have no leading zeros and at most nine digits.
+Major releases are disabled. A breaking marker anywhere in the unreleased
+range fails automatic release; it never raises the version. If a patch release
+is due, the workflow pushes the next tag and calls the release workflow
+directly. A version tag pushed by hand also starts the release workflow.
 
-The release workflow validates the tag as `vMAJOR.MINOR.PATCH`, checks out that
+The release workflow validates the tag as `v0.MINOR.PATCH`, checks out that
 tag with full history, generates notes with git-cliff, and publishes a GitHub
 release through GoReleaser. No version file or release commit is needed.
 
@@ -21,18 +21,29 @@ Actions.
 ## Version policy
 
 - With no reachable release tag, automatic releases do nothing.
-- `fix`, `perf` and `feat` commits bump the patch, both before and after 1.0.
-- A breaking change marked with `!` after the commit type or scope, or with a
-  `BREAKING CHANGE:` footer, bumps the minor while the major is zero and the
-  major after 1.0. A breaking change takes precedence over ordinary changes.
+- `fix`, `perf` and `feat` commits bump only the patch.
+- A subject marked with `!` after an alphabetic commit type or optional scope,
+  or a message line starting with `BREAKING CHANGE:` or `BREAKING-CHANGE:`,
+  stops automatic release with an error, including in merge messages and
+  commit types that would otherwise release nothing.
+- Minor releases are manual: push a `v0.Y.0` tag as described below.
+- Tags beginning with `v1` through `v9` cannot be created in this repository.
+  The release script also refuses any such tag reachable from the current
+  commit. Other tags outside the release grammar, such as pre-releases, are
+  ignored when choosing the baseline.
 - Other commit types and non-conventional subjects release nothing. No new
   commits also means no release.
 - A computed tag must not already exist. A collision stops the workflow with an
   error.
 
-For a change that should not release, use a nonbreaking subject such as
+Merges are squash-only, and the pull request title becomes the commit subject
+that decides a release. `scripts/check-subject.sh` checks titles on every pull
+request.
+
+For a change that should not release, use a subject such as
 `docs: clarify usage`, `ci: adjust checks` or `chore: update tooling`. This
-does not suppress earlier unreleased `fix`, `perf`, `feat` or breaking commits.
+does not suppress earlier unreleased `fix`, `perf` or `feat` commits, or clear
+an earlier breaking marker.
 
 ## Preview locally
 
@@ -66,10 +77,11 @@ The Homebrew formula lives in
 there regenerates it from the latest release once that release is a day old, and
 it depends on the same archive names and `checksums.txt`.
 
-## Bootstrap the first release
+## Tag a release by hand
 
-The owner decides when to publish the first release. Once the intended commit
-has passed checks, push the first tag by hand:
+The owner decides when to publish the first release or a minor release. Once
+the intended commit has passed checks, choose the next `v0.Y.0` tag and push
+it by hand (for example, the first release):
 
 ```sh
 git tag v0.1.0 <approved-commit>
@@ -77,5 +89,10 @@ git push origin refs/tags/v0.1.0
 ```
 
 That tag starts the release workflow. Later qualifying pushes to `main` release
-automatically. To retry publication of an existing tag, re-run its failed
-release workflow in GitHub Actions.
+patches automatically.
+
+If a breaking marker has reached `main`, push the next `v0.Y.Z` tag by hand on
+a later commit after checks pass, using the same two commands with that tag.
+Automatic release then scans only commits after the new baseline, so the
+earlier marker no longer blocks it. To retry publication of an existing tag,
+re-run its failed release workflow in GitHub Actions.
