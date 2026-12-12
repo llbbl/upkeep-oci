@@ -9,6 +9,26 @@ Inventory image references, check freshness, lint pinning and Dockerfile mistake
 and audit known vulnerabilities with Trivy. Commands report findings without
 rewriting files or building images.
 
+## What it adds to Trivy
+
+upkeep-oci does not replace [Trivy](https://trivy.dev); its `audit` command runs
+it. Trivy tells you which known vulnerabilities are in an image you name.
+upkeep-oci starts one step earlier, from the Dockerfiles and Compose files in
+your repository, and answers the maintenance questions around that scan.
+
+| Question | Trivy | upkeep-oci |
+| --- | --- | --- |
+| Which images does this repository use, and where? | You pass each image to `trivy image` yourself. | `detect` lists every image reference with its file and line. |
+| Is a newer version of an image available? | Not reported. | `deps` compares each tag with its registry and groups updates as major, minor or patch. |
+| Has a tag I pinned by digest been moved? | Not reported. | `deps` reports digest drift. |
+| Are the images my Compose files run vulnerable? | Compose files are not read. | `audit` scans each image from every Dockerfile and Compose file once, through Trivy. |
+| Is every image pinned? | `trivy config` flags `latest` in a Dockerfile. It has no digest check and does not check Compose files. | `lint` flags `latest` and missing digests in both. |
+| Was anything left unchecked? | Each run covers the one image it was given. | Every report says whether it is complete and lists what it could not measure. |
+
+The Trivy column describes Trivy 0.77. Trivy ships more Dockerfile checks than
+`lint` does and the two overlap only in part, so keep `trivy config` if you rely
+on it.
+
 ## Install
 
 With Homebrew, on macOS or Linux:
