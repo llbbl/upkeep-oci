@@ -47,8 +47,79 @@ run_case() {
       other_branch_tag v9.0.0
       commit -m 'feat: first feature'
       ;;
-    patch-fix|patch-perf|patch-feat)
+    patch-fix|patch-perf)
       commit -m "${name#patch-}: ordinary change"
+      expected=v0.4.8
+      ;;
+    feature-*)
+      git -C "$repo" tag v0.5.3
+      expected=v0.6.0
+      case "$name" in
+        feature-alone) commit -m 'feat: add image handling' ;;
+        feature-scoped) commit -m 'feat(parser): add image handling' ;;
+        feature-fix-first)
+          commit -m 'fix: ordinary change'
+          commit -m 'feat: add image handling'
+          ;;
+        feature-fix-last)
+          commit -m 'feat: add image handling'
+          commit -m 'fix: ordinary change'
+          ;;
+        feature-twice)
+          commit -m 'feat: add image handling'
+          commit -m 'feat: add another feature'
+          ;;
+        feature-side-parent)
+          git -C "$repo" checkout --quiet -b side
+          commit -m 'feat: add image handling'
+          git -C "$repo" checkout --quiet main
+          git -C "$repo" -c commit.gpgsign=false merge --quiet --no-ff side -m 'Merge side'
+          ;;
+        feature-marker)
+          commit -m 'feat: add image handling'
+          commit -m 'docs!: change contract'
+          expected='' expected_status=1
+          diagnostic="major releases are disabled; breaking marker in $(git -C "$repo" rev-parse --short HEAD)"
+          ;;
+        feature-limit)
+          git -C "$repo" tag v0.999999999.3
+          commit -m 'feat: add image handling'
+          expected='' expected_status=1
+          diagnostic='computed tag is out of range: v0.1000000000.0'
+          ;;
+        feature-collision)
+          other_branch_tag v0.6.0
+          commit -m 'feat: add image handling'
+          expected='' expected_status=1
+          diagnostic='computed tag already exists: v0.6.0'
+          ;;
+        feature-order)
+          git -C "$repo" tag v0.9.9
+          git -C "$repo" tag v0.10.0
+          commit -m 'feat: add image handling'
+          expected=v0.11.0
+          ;;
+        *) printf 'unknown case: %s\n' "$name" >&2; exit 1 ;;
+      esac
+      ;;
+    fix-and-perf)
+      commit -m 'fix: ordinary change'
+      commit -m 'perf: speed up image handling'
+      expected=v0.4.8
+      ;;
+    docs-feature-body)
+      commit -m 'docs: describe image handling' -m 'feat: add image handling'
+      ;;
+    similar-feature|uppercase-feature|revert-feature)
+      case "$name" in
+        similar-feature) commit -m 'feature: x' ;;
+        uppercase-feature) commit -m 'Feat: x' ;;
+        revert-feature) commit -m 'revert: feat: x' ;;
+      esac
+      ;;
+    skipped-feature)
+      commit -m 'feat:'
+      commit -m 'fix: ordinary change'
       expected=v0.4.8
       ;;
     major-tag|major-prerelease|major-only|major-high)
@@ -163,14 +234,14 @@ run_case() {
       commit -m "feat: release candidate"
       git -C "$repo" tag v0.5.0-rc.1
       commit -m "chore: routine change"
-      expected=v0.4.8
+      expected=v0.5.0
       ;;
     prerelease-only|partial-version|zero-baseline)
       git -C "$repo" tag -d v0.4.7 >/dev/null
       case "$name" in
         prerelease-only) git -C "$repo" tag v0.5.0-rc.1 ;;
         partial-version) git -C "$repo" tag v0.5 ;;
-        zero-baseline) git -C "$repo" tag v0.0.0; expected=v0.0.1 ;;
+        zero-baseline) git -C "$repo" tag v0.0.0; expected=v0.1.0 ;;
       esac
       commit -m "feat: ordinary change"
       ;;
@@ -201,7 +272,7 @@ run_case() {
         git -C "$repo" tag v0.4.999999998
         expected=v0.4.999999999
       fi
-      commit -m 'feat: ordinary change'
+      commit -m 'fix: ordinary change'
       ;;
     field-limit)
       git -C "$repo" tag v0.4.999999999
@@ -239,7 +310,7 @@ run_case() {
     *) printf 'unknown case: %s\n' "$name" >&2; exit 1 ;;
   esac
 
-  if (cd "$repo" && bash "$policy") >"$tmp/stdout" 2>"$tmp/stderr"; then
+  if (cd "$repo" && "$BASH" "$policy") >"$tmp/stdout" 2>"$tmp/stderr"; then
     actual_status=0
   else
     actual_status=$?
@@ -258,7 +329,10 @@ run_case() {
   printf 'PASS %s\n' "$name"
 }
 
-cases=(no-head no-tags no-tags-breaking no-reachable-tags patch-fix patch-perf patch-feat
+cases=(no-head no-tags no-tags-breaking no-reachable-tags patch-fix patch-perf
+  feature-alone feature-scoped feature-fix-first feature-fix-last feature-twice
+  feature-side-parent feature-marker feature-limit feature-collision feature-order
+  fix-and-perf docs-feature-body similar-feature uppercase-feature revert-feature skipped-feature
   major-tag major-prerelease major-only major-high
   breaking-bang breaking-fix breaking-docs breaking-uppercase breaking-footer breaking-hyphen
   breaking-earlier breaking-merge breaking-side-parent bang-in-description unanchored-footer lowercase-footer

@@ -4,7 +4,7 @@ After the first release, a push to `main` runs the release policy tests and
 examines commits since the highest reachable `v0.MINOR.PATCH` release tag.
 Minor and patch numbers have no leading zeros and at most nine digits.
 Major releases are disabled. A breaking marker anywhere in the unreleased
-range fails automatic release; it never raises the version. If a patch release
+range fails automatic release; it never raises the version. If a release
 is due, the workflow pushes the next tag and calls the release workflow
 directly. A version tag pushed by hand also starts the release workflow.
 
@@ -21,12 +21,13 @@ Actions.
 ## Version policy
 
 - With no reachable release tag, automatic releases do nothing.
-- `fix`, `perf` and `feat` commits bump only the patch.
+- A `feat` commit releases the next minor with patch zero. It takes precedence
+  over any `fix` or `perf` commits in the same unreleased range.
+- `fix` and `perf` commits release the next patch when there is no `feat`.
 - A subject marked with `!` after an alphabetic commit type or optional scope,
   or a message line starting with `BREAKING CHANGE:` or `BREAKING-CHANGE:`,
   stops automatic release with an error, including in merge messages and
   commit types that would otherwise release nothing.
-- Minor releases are manual: push a `v0.Y.0` tag as described below.
 - Tags beginning with `v1` through `v9` cannot be created in this repository.
   The release script also refuses any such tag reachable from the current
   commit. Other tags outside the release grammar, such as pre-releases, are
@@ -79,9 +80,8 @@ it depends on the same archive names and `checksums.txt`.
 
 ## Tag a release by hand
 
-The owner decides when to publish the first release or a minor release. Once
-the intended commit has passed checks, choose the next `v0.Y.0` tag and push
-it by hand (for example, the first release):
+The owner publishes the first release by hand. Once the intended commit has
+passed checks, push the first tag:
 
 ```sh
 git tag v0.1.0 <approved-commit>
@@ -89,7 +89,7 @@ git push origin refs/tags/v0.1.0
 ```
 
 That tag starts the release workflow. Later qualifying pushes to `main` release
-patches automatically.
+minor or patch versions automatically.
 
 If a breaking marker has reached `main`, push the next `v0.Y.Z` tag by hand on
 a later commit after checks pass, using the same two commands with that tag.

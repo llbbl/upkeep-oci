@@ -35,10 +35,14 @@ done
 # git-cliff classifies the commits so a release is due exactly when its notes are not empty.
 changes=$(git cliff --config "$config" --offline --no-exec \
   "$latest..HEAD" --strip all --body \
-  '{% for commit in commits %}R{% endfor %}')
+  '{% for commit in commits %}{% if commit.group == "Features" %}F{% else %}R{% endif %}{% endfor %}')
 [[ -n "$changes" ]] || exit 0
 
-patch=$((patch + 1))
+if [[ "$changes" == *F* ]]; then
+  minor=$((minor + 1)) patch=0
+else
+  patch=$((patch + 1))
+fi
 next="v0.$minor.$patch"
 if [[ ! "$next" =~ $release ]]; then
   printf "release-version: computed tag is out of range: %s\n" "$next" >&2
