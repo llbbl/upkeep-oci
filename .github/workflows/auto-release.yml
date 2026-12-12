@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           tag=$(bash ./scripts/release-version.sh)
           if [[ -n "$tag" ]]; then
-            if [[ ! "$tag" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
+            if [[ ! "$tag" =~ ^v0\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
               printf 'Invalid computed tag: %s\n' "$tag" >&2
               exit 1
             fi
@@ -52,7 +52,7 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^v0\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
             printf 'Invalid release tag: %s\n' "$RELEASE_TAG" >&2
             exit 1
           fi
